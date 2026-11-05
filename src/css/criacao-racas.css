@@ -1,0 +1,178 @@
+/* ==========================================================================
+   CRIACAO-RACAS.CSS - Painel de Criação e Edição de Raças (Com Tipo)
+   ========================================================================== */
+
+.admin-layout {
+    display: flex;
+    gap: 25px;
+    width: 100%;
+    max-width: 1400px;
+    margin-left: 0; 
+    align-items: flex-start;
+}
+
+/* Sidebar de Raças */
+.sidebar-racas {
+    width: 300px;
+    min-width: 300px;
+    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    position: relative;
+}
+
+/* Estado quando recolhido */
+.sidebar-racas.collapsed {
+    width: 50px;
+    min-width: 50px;
+    padding: 15px 5px;
+}
+
+.sidebar-racas.collapsed #btn-modo-criar,
+.sidebar-racas.collapsed .race-list,
+.sidebar-racas.collapsed .sidebar-title-text {
+    display: none !important;
+}
+
+/* Botão de Toggle no topo */
+.toggle-sidebar-btn {
+    background-color: #111113;
+    border: 1px solid #3a3a42;
+    color: #bfa15f;
+    padding: 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+    text-transform: uppercase;
+    font-size: 0.8rem;
+    width: 100%;
+    text-align: center;
+    transition: all 0.2s;
+}
+
+.toggle-sidebar-btn:hover {
+    border-color: #bfa15f;
+    background-color: #1c1c22;
+}
+
+/* Lista de Raças Cadastradas */
+.race-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 500px;
+    overflow-y: auto;
+    padding-right: 5px;
+}
+
+.race-item-btn {
+    width: 100%;
+    background-color: #111113;
+    border: 1px solid #2a2a32;
+    border-radius: 6px;
+    color: #e2e8f0;
+    padding: 12px;
+    text-align: left;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.race-item-btn:hover {
+    border-color: #bfa15f;
+    background-color: #1c1c22;
+}
+
+.race-item-btn.active {
+    border-color: #bfa15f;
+    background: linear-gradient(90deg, #1c1c22, #262630);
+    font-weight: bold;
+}
+
+/* Crachás de distinção visual requested */
+.race-item-btn .badge-tipo {
+    font-size: 0.7rem;
+    padding: 2px 6px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    font-weight: bold;
+}
+
+.race-item-btn .badge-tipo.player {
+    background-color: #1e3a8a;
+    color: #3b82f6;
+}
+
+.race-item-btn .badge-tipo.monstro {
+    background-color: #581c1c;
+    color: #ef4444;
+}
+
+/* Form de Edição */
+.main-content-form {
+    flex-grow: 1;
+}
+
+.form-header-title {
+    font-size: 1.2rem;
+    color: #bfa15f;
+    margin-bottom: 20px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.race-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin-bottom: 25px;
+}
+
+.span-full {
+    grid-column: 1 / -1;
+}
+
+.section-subtitle {
+    font-size: 0.9rem;
+    color: #bfa15f;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 10px;
+    border-bottom: 1px dashed #3a3a42;
+    padding-bottom: 5px;
+}
+
+.actions-container {
+    display: flex;
+    gap: 15px;
+    border-top: 1px dashed #3a3a42;
+    padding-top: 20px;
+}
+
+.rpg-button.secondary {
+    background: linear-gradient(180deg, #3a3a42, #222227);
+    color: #e2e8f0;
+    border: 1px solid #4a4a55;
+}
+.rpg-button.secondary:hover {
+    background: linear-gradient(180deg, #4a4a55, #2a2a32);
+    border-color: #64748b;
+}
+
+@media (max-width: 900px) {
+    .admin-layout {
+        flex-direction: column;
+    }
+    .sidebar-racas {
+        width: 100%;
+        min-width: 100%;
+    }
+    .sidebar-racas.collapsed {
+        width: 100%;
+        min-width: 100%;
+    }
+}

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retro RPG - Bestiário Admin</title>
+    <link rel="stylesheet" href="../../src/css/global.css">
+    <link rel="stylesheet" href="../../src/css/criacao-monstros.css">
+</head>
+
+<body>
+
+    <h1>Gerenciador do Bestiário</h1>
+
+    <div class="admin-layout">
+
+        <!-- SIDEBAR À ESQUERDA -->
+        <div class="rpg-box sidebar-monstros" id="sidebar">
+            <button class="toggle-sidebar-btn" id="btn-toggle-sidebar">⇄ Recolher Lista</button>
+
+            <button class="rpg-button" id="btn-modo-criar">+ Criar Novo Monstro</button>
+
+            <div class="sidebar-title-text"
+                style="font-size: 0.8rem; color: #bfa15f; text-transform: uppercase; margin-top: 10px;">Monstros
+                Cadastrados</div>
+            <div class="monster-list" id="lista-monstros">
+                <!-- Injetado dinamicamente via JS -->
+            </div>
+        </div>
+
+        <!-- FORMULÁRIO À DIREITA -->
+        <div class="rpg-box main-content-form">
+            <div class="form-header-title" id="form-titulo">Modo: Criando Novo Monstro</div>
+
+            <form id="monster-form">
+                <input type="hidden" id="monster-id">
+
+                <div class="monster-form-grid">
+                    <div class="span-full">
+                        <label class="rpg-label" for="m-nome">Nome do Monstro</label>
+                        <input class="rpg-input" type="text" id="m-nome"
+                            placeholder="Ex: Dragão Vermelho, Zumbi Faminto..." required>
+                    </div>
+
+                    <!-- Campos alterados para Select Dinâmico alinhado às regras -->
+                    <div>
+                        <label class="rpg-label" for="m-raca">Raça Base</label>
+                        <select class="rpg-select" id="m-raca" required>
+                            <!-- Injetado via JS -->
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="m-classe">Classe / Linhagem</label>
+                        <select class="rpg-select" id="m-classe" required>
+                            <!-- Injetado via JS -->
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="m-nivel">Nível</label>
+                        <input class="rpg-input" type="number" id="m-nivel" min="1" value="1" required>
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="m-idade">Idade (Estética)</label>
+                        <input class="rpg-input" type="number" id="m-idade" min="0" value="10">
+                    </div>
+
+                    <div class="span-full section-subtitle"
+                        style="font-size: 0.9rem; color: #bfa15f; text-transform: uppercase; margin-top: 10px; border-bottom: 1px dashed #3a3a42; padding-bottom: 5px;">
+                        Atributos Básicos Individuais</div>
+
+                    <div>
+                        <label class="rpg-label" for="m-vida">Vida Máxima (HP)</label>
+                        <input class="rpg-input" type="number" id="m-vida" min="1" value="100" required>
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="m-mana">Mana Máxima (MP)</label>
+                        <input class="rpg-input" type="number" id="m-mana" min="0" value="50" required>
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="m-forca">Força</label>
+                        <input class="rpg-input" type="number" id="m-forca" min="0" value="10" required>
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="m-inteligencia">Inteligência</label>
+                        <input class="rpg-input" type="number" id="m-inteligencia" min="0" value="5" required>
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="m-destreza">Destreza</label>
+                        <input class="rpg-input" type="number" id="m-destreza" min="0" value="5" required>
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="m-armadura">Armadura</label>
+                        <input class="rpg-input" type="number" id="m-armadura" min="0" value="0" required>
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="m-sorte">Sorte</label>
+                        <input class="rpg-input" type="number" id="m-sorte" min="0" value="5" required>
+                    </div>
+                </div>
+
+                <div class="actions-container">
+                    <button type="submit" class="rpg-button">Salvar Monstro</button>
+                </div>
+            </form>
+        </div>
+
+    </div>
+
+    <!-- CARGA DE SCRIPTS MODULARES -->
+    <script src="../../src/js/utils/storage.js"></script>
+    <script src="../../src/js/criacao-monstros.js"></script>
+</body>
+
+</html>

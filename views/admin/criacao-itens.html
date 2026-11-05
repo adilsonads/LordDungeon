@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LordDungeon - Forja de Itens</title>
+    <link rel="stylesheet" href="../../src/css/global.css">
+    <link rel="stylesheet" href="../../src/css/criacao-itens.css">
+</head>
+
+<body>
+
+    <h1>Forja do Reino (Itens)</h1>
+
+    <div class="admin-layout">
+
+        <!-- SIDEBAR À ESQUERDA -->
+        <div class="rpg-box sidebar-itens" id="sidebar">
+            <button class="toggle-sidebar-btn" id="btn-toggle-sidebar">⇄ Recolher Lista</button>
+            <button class="rpg-button" id="btn-modo-criar">+ Forjar Novo Item</button>
+
+            <div class="sidebar-title-text"
+                style="font-size: 0.8rem; color: #bfa15f; text-transform: uppercase; margin-top: 10px;">Itens
+                Cadastrados</div>
+            <div class="item-list" id="lista-itens">
+                <!-- Injetado via JS -->
+            </div>
+        </div>
+
+        <!-- FORMULÁRIO À DIREITA -->
+        <div class="rpg-box main-content-form">
+            <div class="form-header-title" id="form-titulo"
+                style="font-size: 1.2rem; color: #bfa15f; margin-bottom: 20px; text-transform: uppercase;">Modo: Criando
+                Novo Item</div>
+
+            <form id="item-form">
+                <input type="hidden" id="item-id">
+
+                <div class="item-form-grid">
+
+                    <div class="span-full asset-input-group">
+                        <div>
+                            <label class="rpg-label" for="i-imagem">URL da Imagem / Ícone do Item</label>
+                            <input class="rpg-input" type="text" id="i-imagem"
+                                placeholder="Cole o link da imagem (.webp/.png) ou caminho local" required>
+                        </div>
+                        <!-- Bloco visual que exibe o ícone em tempo real -->
+                        <div class="item-preview-display" id="item-preview-box" title="Preview do Slot"></div>
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="i-nome">Nome do Item</label>
+                        <input class="rpg-input" type="text" id="i-nome"
+                            placeholder="Ex: Espada de Cobre, Poção de HP..." required>
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="i-tipo">Tipo de Item</label>
+                        <select class="rpg-select" id="i-tipo" required>
+                            <option value="weapon">Arma (Ataque)</option>
+                            <option value="shield">Escudo (Defesa)</option>
+                            <option value="head">Capacete / Elmo</option>
+                            <option value="chest">Armadura / Peito</option>
+                            <option value="legs">Calças / Pernas</option>
+                            <option value="boots">Botas / Pés</option>
+                            <option value="ring">Anel / Acessório</option>
+                            <option value="consumable">Consumível (Poções/Alimentos)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="i-raridade">Raridade</label>
+                        <select class="rpg-select" id="i-raridade" required>
+                            <option value="comum" style="color: #64748b;">Comum</option>
+                            <option value="raro" style="color: #3b82f6;">Raro</option>
+                            <option value="epico" style="color: #a855f7;">Épico</option>
+                            <option value="lendario" style="color: #eab308;">Lendário</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="i-valor">Valor de Compra / Ouro</label>
+                        <input class="rpg-input" type="number" id="i-valor" min="0" value="10" required>
+                    </div>
+
+                    <div class="span-full section-subtitle">Atributos e Atividades do Item</div>
+
+                    <div>
+                        <label class="rpg-label" for="i-forca">Bônus de Força</label>
+                        <input class="rpg-input" type="number" id="i-forca" value="0">
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="i-inteligencia">Bônus de Inteligência</label>
+                        <input class="rpg-input" type="number" id="i-inteligencia" value="0">
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="i-destreza">Bônus de Destreza</label>
+                        <input class="rpg-input" type="number" id="i-destreza" value="0">
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="i-armadura">Bônus de Armadura</label>
+                        <input class="rpg-input" type="number" id="i-armadura" value="0">
+                    </div>
+
+                    <div>
+                        <label class="rpg-label" for="i-sorte">Bônus de Sorte</label>
+                        <input class="rpg-input" type="number" id="i-sorte" value="0">
+                    </div>
+
+                    <div class="span-full section-subtitle" id="consumable-effect-title" hidden>Efeito do Consumível</div>
+
+                    <div id="consumable-effect-type-group" hidden>
+                        <label class="rpg-label" for="i-efeito-tipo">Efeito ao Usar</label>
+                        <select class="rpg-select" id="i-efeito-tipo">
+                            <option value="cura_hp">Recuperar Vida (HP)</option>
+                            <option value="cura_mp">Recuperar Mana (MP)</option>
+                        </select>
+                    </div>
+
+                    <div id="consumable-effect-value-group" hidden>
+                        <label class="rpg-label" for="i-efeito-valor">Valor da Recuperação</label>
+                        <input class="rpg-input" type="number" id="i-efeito-valor" min="1" value="25">
+                    </div>
+                </div>
+
+                <div class="actions-container" style="border-top: 1px dashed #3a3a42; padding-top: 20px;">
+                    <button type="submit" class="rpg-button">Forjar Item</button>
+                </div>
+            </form>
+        </div>
+
+    </div>
+
+    <script src="../../src/js/utils/storage.js"></script>
+    <script src="../../src/js/criacao-itens.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retro RPG - Painel do Administrador</title>
+    <!-- CSS Global com a identidade visual base -->
+    <link rel="stylesheet" href="../src/css/global.css">
+    <!-- CSS de layout exclusivo do Admin -->
+    <link rel="stylesheet" href="../src/css/admin.css">
+</head>
+<body>
+
+    <h1>Painel do Desenvolvedor</h1>
+
+    <div class="admin-container">
+        
+        <!-- Bloco de Métricas do Jogo -->
+        <div class="rpg-box">
+            <div class="sub-panel-title">Métricas Globais do Servidor</div>
+            <div class="metrics-grid">
+                
+                <div class="metric-card highlight">
+                    <div class="metric-title">Contas Criadas</div>
+                    <div class="metric-value">1,248</div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-title">Heróis Ativos</div>
+                    <div class="metric-value">412</div>
+                </div>
+
+                <div class="metric-card highlight">
+                    <div class="metric-title">Gold Total em Jogo</div>
+                    <div class="metric-value">845.5K</div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-title">Monstros no Banco</div>
+                    <div class="metric-value">64</div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-title">Itens Cadastrados</div>
+                    <div class="metric-value">186</div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Seções de Gerenciamento e Logs -->
+        <div class="management-sections">
+            
+            <!-- Coluna de Forja e Customização do Banco de Dados -->
+            <div class="rpg-box">
+                <div class="sub-panel-title">Ferramentas de Criação (JSON)</div>
+                <div class="button-group">
+                    <!-- Substitua o '#' pelo caminho real das páginas futuras -->
+                    <a href="admin/criacao-monstros.html" target="_blank" class="rpg-button admin-btn">Bestiário: Criar Monstros</a>
+                    <a href="admin/criacao-itens.html" target="_blank" class="rpg-button admin-btn">Forja: Criar Novos Itens</a>
+                    <a href="admin/criacao-classes.html" target="_blank" class="rpg-button admin-btn">Grimório: Criar Classes</a>
+                    <a href="admin/criacao-racas.html" target="_blank" class="rpg-button admin-btn">Raças</a>
+                    <a href="admin/criacao-salas.html" target="_blank" class="rpg-button admin-btn">Salas: Criar DGs & Raids</a>
+                </div>
+            </div>
+
+            <!-- Coluna de Logs em tempo real simulados -->
+            <div class="rpg-box">
+                <div class="sub-panel-title">Logs Recentes do Sistema</div>
+                <ul class="log-list">
+                    <li class="log-item"><span class="time">[18:42:01]</span> Jogador <span class="success">Arthas_99</span> derrotou Goblin Saqueador.</li>
+                    <li class="log-item"><span class="time">[18:39:15]</span> Item gerado com sucesso: <span class="success">[Espada Longa de Ferro]</span>.</li>
+                    <li class="log-item"><span class="time">[18:35:44]</span> Nova ficha de personagem criada: Valéria (Maga).</li>
+                    <li class="log-item"><span class="time">[18:22:10]</span> DG "Caverna Sombria" instanciada por 4 jogadores.</li>
+                    <li class="log-item"><span class="time">[18:01:55]</span> Backup do banco fake (JSON) concluído com sucesso.</li>
+                </ul>
+            </div>
+
+        </div>
+
+    </div>
+
+</body>
+</html>
