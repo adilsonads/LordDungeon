@@ -15,25 +15,39 @@ function sendJson(int $statusCode, array $payload): void
     exit;
 }
 
-function saveTextureData(string $dataUrl, int $id, string $face): ?string
+function decodeTextureData(string $dataUrl): string
 {
-    if ($dataUrl === '') return null;
     if (!preg_match('#^data:image/png;base64,([A-Za-z0-9+/=]+)$#', $dataUrl, $match)) {
         sendJson(422, ['success' => false, 'message' => 'Textura PNG inválida.']);
     }
     $binary = base64_decode($match[1], true);
-    if ($binary === false || strlen($binary) > 1024 * 1024) {
+    if ($binary === false || strlen($binary) === 0 || strlen($binary) > 1024 * 1024) {
         sendJson(422, ['success' => false, 'message' => 'Textura PNG inválida ou muito grande.']);
     }
+    return $binary;
+}
+
+/** Grava as três faces novas sem tocar em arquivos anteriores. */
+function saveTextureSet(array $binaries, int $id): array
+{
     $directory = dirname(__DIR__) . '/assets/textures/blocos';
     if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
-        sendJson(500, ['success' => false, 'message' => 'Não foi possível criar o diretório de texturas.']);
+        throw new RuntimeException('Não foi possível criar o diretório de texturas.');
     }
-    $fileName = 'bloco_' . $id . '_' . $face . '.png';
-    if (file_put_contents($directory . '/' . $fileName, $binary) === false) {
-        sendJson(500, ['success' => false, 'message' => 'Não foi possível salvar a textura.']);
+    $revision = (string)round(microtime(true) * 1000) . '_' . bin2hex(random_bytes(3));
+    $paths = [];
+    foreach (['topo', 'lado', 'base'] as $face) {
+        $fileName = "bloco_{$id}_{$face}_{$revision}.png";
+        $absolutePath = $directory . '/' . $fileName;
+        $written = file_put_contents($absolutePath, $binaries[$face]);
+        if ($written === false || $written <= 0) {
+            foreach ($paths as $path) deleteTextureFile($path);
+            if (is_file($absolutePath)) unlink($absolutePath);
+            throw new RuntimeException('Não foi possível salvar as novas texturas.');
+        }
+        $paths[$face] = 'assets/textures/blocos/' . $fileName;
     }
-    return 'assets/textures/blocos/' . $fileName;
+    return $paths;
 }
 
 function deleteTextureFile(?string $path): void
@@ -134,23 +148,50 @@ if ($method === 'POST') {
         sendJson(422, ['success' => false, 'message' => 'Dados do asset inválidos.']);
     }
 
+    // Decodifica tudo antes de criar/substituir qualquer arquivo ou coluna no banco.
+    $textureBinaries = null;
+    if ($isTextureAsset) {
+        $textureBinaries = [
+            'topo' => decodeTextureData($texTopoData),
+            'lado' => decodeTextureData($texLadoData),
+            'base' => decodeTextureData($texBaseData),
+        ];
+    }
     $voxelsJson = $isTextureAsset ? null : json_encode($voxels, JSON_UNESCAPED_UNICODE);
     $old = null;
-    if ($id > 0) {
-        $check = $pdo->prepare('SELECT id, tex_topo, tex_lado, tex_base FROM game_assets WHERE id = :id');
-        $check->execute([':id' => $id]);
-        $old = $check->fetch();
-        if (!$old) sendJson(404, ['success' => false, 'message' => 'Asset não encontrado.']);
-    } else {
-        $stmt = $pdo->prepare('INSERT INTO game_assets (account_id, nome, categoria, dureza, voxels_json) VALUES (:account_id, :nome, :categoria, :dureza, :voxels)');
-        $stmt->execute([':account_id' => $adminId, ':nome' => $nome, ':categoria' => $categoria, ':dureza' => $dureza, ':voxels' => $voxelsJson]);
-        $id = (int)$pdo->lastInsertId();
+    $newPaths = [];
+    try {
+        $pdo->beginTransaction();
+        if ($id > 0) {
+            $check = $pdo->prepare('SELECT id, tex_topo, tex_lado, tex_base FROM game_assets WHERE id = :id FOR UPDATE');
+            $check->execute([':id' => $id]);
+            $old = $check->fetch();
+            if (!$old) {
+                $pdo->rollBack();
+                sendJson(404, ['success' => false, 'message' => 'Asset não encontrado.']);
+            }
+        } else {
+            $stmt = $pdo->prepare('INSERT INTO game_assets (account_id, nome, categoria, dureza, voxels_json) VALUES (:account_id, :nome, :categoria, :dureza, :voxels)');
+            $stmt->execute([':account_id' => $adminId, ':nome' => $nome, ':categoria' => $categoria, ':dureza' => $dureza, ':voxels' => $voxelsJson]);
+            $id = (int)$pdo->lastInsertId();
+        }
+
+        $newPaths = $isTextureAsset ? saveTextureSet($textureBinaries, $id) : [];
+        $stmt = $pdo->prepare('UPDATE game_assets SET nome = :nome, categoria = :categoria, dureza = :dureza, tex_topo = :tex_topo, tex_lado = :tex_lado, tex_base = :tex_base, voxels_json = :voxels WHERE id = :id');
+        $stmt->execute([
+            ':nome' => $nome, ':categoria' => $categoria, ':dureza' => $dureza,
+            ':tex_topo' => $isTextureAsset ? $newPaths['topo'] : null,
+            ':tex_lado' => $isTextureAsset ? $newPaths['lado'] : null,
+            ':tex_base' => $isTextureAsset ? $newPaths['base'] : null,
+            ':voxels' => $voxelsJson, ':id' => $id
+        ]);
+        $pdo->commit();
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        foreach ($newPaths as $path) deleteTextureFile($path);
+        sendJson(500, ['success' => false, 'message' => 'Não foi possível salvar o asset sem risco para as texturas anteriores.']);
     }
-    $texTopo = $isTextureAsset ? saveTextureData($texTopoData, $id, 'topo') : null;
-    $texLado = $isTextureAsset ? saveTextureData($texLadoData, $id, 'lado') : null;
-    $texBase = $isTextureAsset ? saveTextureData($texBaseData, $id, 'base') : null;
-    $stmt = $pdo->prepare('UPDATE game_assets SET nome = :nome, categoria = :categoria, dureza = :dureza, tex_topo = :tex_topo, tex_lado = :tex_lado, tex_base = :tex_base, voxels_json = :voxels WHERE id = :id');
-    $stmt->execute([':nome' => $nome, ':categoria' => $categoria, ':dureza' => $dureza, ':tex_topo' => $texTopo, ':tex_lado' => $texLado, ':tex_base' => $texBase, ':voxels' => $voxelsJson, ':id' => $id]);
+    // Somente após banco e os três novos PNGs estarem confirmados os antigos saem.
     if ($old) {
         deleteTextureFile($old['tex_topo']);
         deleteTextureFile($old['tex_lado']);

@@ -107,9 +107,12 @@ function textureFaceData(face) {
 
 async function loadTextureFaces(asset) {
     const root = new URL('../../', import.meta.url);
+    // Cada face começa válida; se uma imagem antiga estiver ausente, o submit ainda
+    // enviará três PNGs 16x16 completos em vez de zerar uma coluna no banco.
+    ['topo', 'lado', 'base'].forEach(face => fillTextureFace(face));
     await Promise.all(['topo', 'lado', 'base'].map(face => new Promise(resolve => {
         const path = asset[`tex_${face}`] || asset.tex_topo;
-        if (!path) { fillTextureFace(face); resolve(); return; }
+        if (!path) { resolve(); return; }
         const image = new Image();
         image.onload = () => {
             const ctx = textureFaces[face].getContext('2d');
@@ -117,9 +120,12 @@ async function loadTextureFaces(asset) {
             ctx.drawImage(image, 0, 0, 16, 16);
             resolve();
         };
-        image.onerror = () => { fillTextureFace(face); resolve(); };
-        image.src = new URL(path, root).href;
+        image.onerror = () => resolve();
+        const imageUrl = new URL(path, root);
+        imageUrl.searchParams.set('t', String(Date.now()));
+        image.src = imageUrl.href;
     })));
+    renderTextureEditor();
 }
 
 // Câmera Orbital em torno do centro (8, 6, 8)

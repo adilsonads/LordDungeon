@@ -265,6 +265,12 @@
     justify-content: center;
 }
 
+#zone-hud { color:#8fd3ff; font-size:12px; }
+#zone-overlay { max-height:120px; overflow:auto; margin:7px 0 0; font:10px monospace; color:#d4efff; white-space:pre-wrap; }
+.zone-row { display:flex; justify-content:space-between; gap:8px; padding:3px 0; border-top:1px solid #557; }
+.zone-row button { color:#fff; background:#803838; border:1px solid #d77; cursor:pointer; }
+.zone-selection { color:#ffff55; margin-top:5px; }
+
 /* Catálogo temporário usado exclusivamente no Modo Editor. */
 .creative-catalog {
     margin-bottom: 12px;

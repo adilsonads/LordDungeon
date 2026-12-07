@@ -23,6 +23,7 @@
         <div class="ld-block-hud">
             Mão: <span id="blockType">Mão Vazia</span> | Teclas 1-9 ou Scroll
         </div>
+        <div id="zone-hud" class="hidden"></div>
     </div>
 
     <!-- Aviso flutuante exclusivo do Modo Editor -->
@@ -32,6 +33,8 @@
             <button type="button" id="btn-save-official-map">💾 Salvar Mapa Oficial</button>
             <button type="button" id="btn-reload-official-map">🔄 Recarregar Mapa Oficial</button>
         </div>
+        <div class="editor-map-actions"><button type="button" id="btn-zone-tool">▦ Modo Zonas</button><button type="button" id="btn-zone-save">Salvar Seleção</button></div>
+        <div id="zone-overlay"></div>
         <div id="editor-map-status" aria-live="polite"></div>
     </div>
 
@@ -119,6 +122,6 @@
         </div>
     </div>
 
-    <script type="module" src="src/js/script.js?v=15"></script>
+    <script type="module" src="src/js/script.js?v=16"></script>
 </body>
 </html>

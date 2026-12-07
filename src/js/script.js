@@ -1,12 +1,17 @@
-import { CHUNK_SIZE, buildChunkMesh, createAssetGeometryCache } from './mesher.js?v=15';
-import { gerarMundoPlano, carregarMundoOficial, exportarMapaJSON } from './worldManager.js?v=15';
-import { particles, drops, spawnBreakParticles, spawnDrop, updateEntities } from './entities.js?v=15';
-import { initUI, isInventoryOpen, activeHotbarSlot, setActiveHotbarSlot, toggleInventory, addItemToInventory, consumeActiveItem, inventory, renderInventoryUI } from './ui.js?v=15';
+import { CHUNK_SIZE, buildChunkMesh, createAssetGeometryCache } from './mesher.js?v=16';
+import { gerarMundoPlano, carregarMundoOficial, exportarMapaJSON } from './worldManager.js?v=16';
+import { particles, drops, spawnBreakParticles, spawnDrop, updateEntities } from './entities.js?v=16';
+import { initUI, isInventoryOpen, activeHotbarSlot, setActiveHotbarSlot, toggleInventory, addItemToInventory, consumeActiveItem, inventory, renderInventoryUI } from './ui.js?v=16';
+import { RulesEngine } from './services/RulesEngine.js?v=16';
+import { ZoneEditorController } from './controllers/ZoneEditorController.js?v=16';
+import { ZoneOverlayView } from './views/ZoneOverlayView.js?v=16';
 
 const ACTIVE_LAUNCH_KEY = 'lord_dungeon_active_session_v1';
 const CHARS_STORAGE_KEY = 'lord_dungeon_chars_preview_v1';
 const API_CHARACTERS_URL = new URL('../../api/characters.php', import.meta.url).href;
 const API_WORLD_URL = new URL('../../api/world.php', import.meta.url).href;
+const API_BOOTSTRAP_URL = new URL('../../api/bootstrap.php', import.meta.url).href;
+const API_ZONES_URL = new URL('../../api/zones.php', import.meta.url).href;
 const LOBBY_URL = new URL('../../lobby.html', import.meta.url).href;
 
 const canvas = document.getElementById('gameCanvas');
@@ -139,6 +144,7 @@ gl.bufferData(gl.ARRAY_BUFFER, cubeData, gl.STATIC_DRAW);
 const outlineBuffer = gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER, outlineBuffer);
 gl.bufferData(gl.ARRAY_BUFFER, outlineData, gl.STATIC_DRAW);
+const zoneLineBuffer = gl.createBuffer();
 
 const aPos = gl.getAttribLocation(program, 'aPos');
 const aNormal = gl.getAttribLocation(program, 'aNormal');
@@ -252,7 +258,9 @@ function loadAtlasImage(path) {
         const image = new Image();
         image.onload = () => resolve({ path, image });
         image.onerror = () => resolve(null);
-        image.src = new URL(`../../${path.replace(/^\.?\//, '')}`, import.meta.url).href;
+        const imageUrl = new URL(`../../${path.replace(/^\.?\//, '')}`, import.meta.url);
+        imageUrl.searchParams.set('v', String(Date.now()));
+        image.src = imageUrl.href;
     });
 }
 
@@ -504,6 +512,37 @@ function selecionarSlotHotbar(index) {
     }
 }
 
+function zoneColor(type, selected = false) {
+    if (selected) return [1.0, 0.92, 0.18];
+    return ({ safe:[0.25,0.8,1], build:[0.3,1,0.45], mine_portal:[0.7,0.35,1], dungeon_entrance:[1,0.45,0.2], pvp:[1,0.18,0.18], npc_hub:[1,0.78,0.2] })[type] || [1,1,1];
+}
+
+// Desenha caixas de zona em WebGL com o buffer de linhas já usado pelo alvo.
+function renderZoneWireframes() {
+    if (gameMode !== 'test' || !zoneEditor) return;
+    const zones = [...zoneEditor.zones];
+    const selection = zoneEditor.selection();
+    if (selection) zones.push(selection);
+    if (!zones.length) return;
+    bindUnitBuffer(zoneLineBuffer);
+    gl.uniform1f(uUnlit, 1.0);
+    gl.uniform1f(uCracking, 0.0);
+    gl.uniform1f(uRotY, 0.0);
+    for (const zone of zones) {
+        const x0=zone.minX, y0=zone.minY, z0=zone.minZ, x1=zone.maxX+1, y1=zone.maxY+1, z1=zone.maxZ+1;
+        const p=[[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]];
+        const edges=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+        const data=[];
+        for(const [a,b] of edges) for(const point of [p[a],p[b]]) data.push(...point,0,1,0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, zoneLineBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW);
+        gl.uniform1f(uScale, 1.0);
+        gl.uniform3f(uOffset, 0, 0, 0);
+        gl.uniform3fv(uColor, zoneColor(zone.tipo, zone === selection));
+        gl.drawArrays(gl.LINES, 0, 24);
+    }
+}
+
 // Sincroniza a mão do jogador quando um item é escolhido diretamente no catálogo criativo.
 window.addEventListener('lord-dungeon-hotbar-change', (event) => {
     const { id, index } = event.detail;
@@ -520,6 +559,8 @@ const keys = {};
 let gameMode = null; // 'prod' ou 'test'
 let brushSize = 1;
 let activeLaunch = null;
+let rulesEngine = new RulesEngine();
+let zoneEditor = null;
 
 // Elementos da nova HUD e Menu de Pausa
 const editorHud = document.getElementById('editor-hud');
@@ -541,6 +582,11 @@ const btnResetTest = getRequiredElement('btn-reset-test');
 const btnBackLobby = getRequiredElement('btn-back-lobby');
 const btnSaveOfficialMap = getRequiredElement('btn-save-official-map');
 const btnReloadOfficialMap = getRequiredElement('btn-reload-official-map');
+const btnZoneTool = getRequiredElement('btn-zone-tool');
+const btnZoneSave = getRequiredElement('btn-zone-save');
+const zoneHud = document.getElementById('zone-hud');
+
+async function carregarRegras() { try { const r=await fetch(API_BOOTSTRAP_URL,{cache:'no-store',credentials:'same-origin'}); const d=await r.json(); if(d.success) rulesEngine=new RulesEngine(d.zones,d.configs); return d.zones||[]; } catch { return []; } }
 
 const hudCharName = document.getElementById('hud-char-name');
 const hudCharLevel = document.getElementById('hud-char-level');
@@ -737,6 +783,11 @@ function aplicarPincelEditor(cx, cy, cz, typeId) {
 window.addEventListener('mousedown', (e) => {
     if (document.pointerLockElement !== canvas) return;
 
+    if (gameMode === 'test' && zoneEditor?.enabled && targetBlock) {
+        zoneEditor.mark(targetBlock.hit, e.button === 2);
+        return;
+    }
+
     if (e.button === 0) {
         isMouseDownLeft = true;
 
@@ -748,7 +799,7 @@ window.addEventListener('mousedown', (e) => {
         if (gameMode === 'test') {
             aplicarPincelEditor(targetBlock.prev.x, targetBlock.prev.y, targetBlock.prev.z, selectedBlock);
             targetBlock = raycast();
-        } else {
+        } else if (rulesEngine.canPlaceBlock({ x: targetBlock.prev.x, y: targetBlock.prev.y, z: targetBlock.prev.z, isEditor: false })) {
             setBlock(targetBlock.prev.x, targetBlock.prev.y, targetBlock.prev.z, selectedBlock);
             if (checkCollision(player.x, player.y, player.z)) {
                 setBlock(targetBlock.prev.x, targetBlock.prev.y, targetBlock.prev.z, 0);
@@ -802,7 +853,7 @@ function getViewMatrix() {
 gl.enable(gl.DEPTH_TEST);
 gl.enable(gl.CULL_FACE);
 gl.cullFace(gl.BACK);
-const GRAVITY = 24;
+let GRAVITY = 24;
 const JUMP_FORCE = 8.5;
 let lastTime = performance.now();
 
@@ -818,7 +869,9 @@ function loop(now) {
 
     if (document.pointerLockElement === canvas) {
         const isEditor = gameMode === 'test';
-        const speed = (isEditor ? 11.0 : 5.5) * dt;
+        const movement = rulesEngine.getMovementConfig();
+        GRAVITY = movement.world_gravity;
+        const speed = (isEditor ? 11.0 : movement.player_walk_speed) * dt;
         const forwardX = -Math.sin(player.yaw);
         const forwardZ = -Math.cos(player.yaw);
         const rightX = Math.cos(player.yaw);
@@ -879,7 +932,7 @@ function loop(now) {
 
     if (gameMode === 'prod' && isMouseDownLeft && targetBlock) {
         const block = getBlock(targetBlock.hit.x, targetBlock.hit.y, targetBlock.hit.z);
-        if (block && BLOCK_TYPES[block.type] && !block.protectedByZone) {
+        if (block && BLOCK_TYPES[block.type] && rulesEngine.canBreakBlock({ x:targetBlock.hit.x,y:targetBlock.hit.y,z:targetBlock.hit.z,block,isEditor:false })) {
             const hardness = BLOCK_TYPES[block.type].dureza;
             breakProgress += dt / hardness;
             if (breakProgress >= 1) {
@@ -906,6 +959,8 @@ function loop(now) {
         }
         return entrou;
     });
+    const activeZone = rulesEngine.getActiveZone(player.x, player.y, player.z);
+    if (zoneHud) { zoneHud.classList.toggle('hidden', !activeZone); zoneHud.textContent = activeZone ? `${activeZone.tipo === 'safe' ? '🛡' : activeZone.tipo === 'build' ? '🔨' : '⚔️'} ${activeZone.nome}` : ''; }
 
     // Fundo transparente: o gradiente CSS do canvas funciona como céu leve.
     gl.clearColor(0.0, 0.0, 0.0, 0.0);
@@ -987,6 +1042,7 @@ function loop(now) {
         gl.uniform3f(uColor, 0.05, 0.05, 0.05);
         gl.drawArrays(gl.LINES, 0, 24);
     }
+    renderZoneWireframes();
 
     requestAnimationFrame(loop);
 }
@@ -1067,6 +1123,7 @@ async function iniciarJogo() {
     }
 
     await carregarAssetsCustomizados();
+    const bootstrapZones = await carregarRegras();
     textureAtlas = await buildTextureAtlas(BLOCK_TYPES);
     assetGeometryCache = createAssetGeometryCache(BLOCK_TYPES);
 
@@ -1089,6 +1146,12 @@ async function iniciarJogo() {
         pauseSubtitle.textContent = 'Modo Editor de Mapa';
 
         posicionarJogadorEmLocalSeguro(spawn);
+        zoneEditor = new ZoneEditorController({
+            apiUrl: API_ZONES_URL,
+            view: new ZoneOverlayView(document.getElementById('zone-overlay')),
+            onChange: (zones) => { rulesEngine.zones = zones; }
+        });
+        zoneEditor.setZones(bootstrapZones);
     } else {
         // --- MODO JOGO (PRODUÇÃO) ---
         gameMode = 'prod';
@@ -1132,6 +1195,20 @@ async function iniciarJogo() {
     btnResetTest.addEventListener('click', recarregarMapaOficial);
     btnSaveOfficialMap.addEventListener('click', salvarMapaOficial);
     btnReloadOfficialMap.addEventListener('click', recarregarMapaOficial);
+    btnZoneTool.addEventListener('click', () => {
+        if (!zoneEditor) return;
+        const active = zoneEditor.toggle();
+        btnZoneTool.textContent = active ? '▣ Modo Blocos' : '▦ Modo Zonas';
+        setPauseStatus(active ? 'Zonas: clique esquerdo define A e direito define B.' : 'Modo de blocos ativo.', 'success');
+    });
+    btnZoneSave.addEventListener('click', async () => {
+        if (!zoneEditor?.selection()) return setPauseStatus('Defina os pontos A e B primeiro.', 'error');
+        const nome = prompt('Nome da zona:', 'Área de Construção');
+        if (!nome) return;
+        const tipo = prompt('Tipo: safe, build, mine_portal, dungeon_entrance, pvp, npc_hub', 'build');
+        try { await zoneEditor.save({ nome, tipo, prioridade: 0, regras: {} }); setPauseStatus('Zona salva.', 'success'); }
+        catch (e) { setPauseStatus(e.message, 'error'); }
+    });
 
     btnBackLobby.addEventListener('click', () => {
         window.location.href = LOBBY_URL;
