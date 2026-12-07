@@ -1,103 +1,69 @@
-// worldManager.js - Gerenciador de Mundos (Produção vs. Teste/Editor)
+// Mapa oficial (banco/JSON) separado de qualquer progresso do personagem.
 
-const WORLD_DRAFT_SCHEMA = 3;
+const WORLD_STATIC_URL = new URL('../../data/world_main.json', import.meta.url).href;
+const WORLD_API_URL = new URL('../../api/world.php?slug=main', import.meta.url).href;
 
-// A superfície oficial é o asset de banco game_assets.id = 2. No front-end,
-// assets recebem um ID de renderização próprio, mas preservam o dbId original.
 function getDatabaseSurfaceBlockId(blockTypes) {
     const surface = Object.values(blockTypes).find(block => block.dbId === 1);
-    if (!surface) {
-        throw new Error('O asset de grama (game_assets.id = 2) não foi carregado.');
-    }
+    if (!surface) throw new Error('O asset de grama game_assets.id = 2 não foi carregado.');
     return surface.id;
 }
 
-// Gera o mapa base em uma única camada. A proteção é uma regra do mapa,
-// não um segundo bloco indestrutível escondido abaixo do chão.
+function getRenderIdByDatabaseId(blockTypes, dbId) {
+    return Object.values(blockTypes).find(block => Number(block.dbId) === Number(dbId))?.id ?? null;
+}
+
 export function gerarMundoPlano(world, blockTypes) {
     world.clear();
     const surfaceBlockId = getDatabaseSurfaceBlockId(blockTypes);
-    const tamanho = 24; // Vai de -24 a +23 (48x48 blocos)
-
+    const tamanho = 24;
     for (let x = -tamanho; x < tamanho; x++) {
         for (let z = -tamanho; z < tamanho; z++) {
-            world.set(`${x},0,${z}`, {
-                x, y: 0, z,
-                type: surfaceBlockId,
-                protectedByZone: true
-            });
+            world.set(`${x},0,${z}`, { x, y: 0, z, type: surfaceBlockId, protectedByZone: true });
         }
     }
+    return { x: 0.5, y: 3, z: 0.5 };
 }
 
-// Salva automaticamente o rascunho no navegador (para não perder ao dar F5)
-export function salvarRascunhoLocal(world) {
-    localStorage.setItem('minicraft_mapa_teste', JSON.stringify({
-        schema: WORLD_DRAFT_SCHEMA,
-        blocks: Array.from(world.values())
-    }));
-}
-
-// Carrega rascunho salvo no navegador (se existir) ou cria um plano novo
-export function carregarMundoTeste(world, blockTypes) {
-    const salvo = localStorage.getItem('minicraft_mapa_teste');
-    if (salvo) {
-        let draft;
-        try {
-            draft = JSON.parse(salvo);
-        } catch {
-            draft = null;
-        }
-
-        // Arrays antigos pertencem ao mapa de múltiplas camadas e são descartados.
-        if (!draft || draft.schema !== WORLD_DRAFT_SCHEMA || !Array.isArray(draft.blocks)) {
-            localStorage.removeItem('minicraft_mapa_teste');
-            gerarMundoPlano(world, blockTypes);
-            salvarRascunhoLocal(world);
-            return false;
-        }
-        world.clear();
-        for (const b of draft.blocks) {
-            world.set(`${b.x},${b.y},${b.z}`, b);
-        }
-        return true; // Carregou rascunho existente
-    } else {
-        gerarMundoPlano(world, blockTypes);
-        salvarRascunhoLocal(world);
-        return false; // Criou mapa plano novo
+function applyOfficialMap(world, blockTypes, payload) {
+    if (!payload?.exists || !Array.isArray(payload.blocks)) return null;
+    world.clear();
+    for (const entry of payload.blocks) {
+        if (!Array.isArray(entry) || entry.length !== 4) continue;
+        const [x, y, z, dbId] = entry.map(Number);
+        if (![x, y, z, dbId].every(Number.isFinite)) continue;
+        const type = getRenderIdByDatabaseId(blockTypes, dbId);
+        if (!type) continue;
+        world.set(`${x},${y},${z}`, { x, y, z, type, protectedByZone: true });
     }
+    return payload.spawn || { x: 0.5, y: 3, z: 0.5 };
 }
 
-// Carrega o arquivo oficial ./data/mapa.json para o Modo Produção
-export async function carregarMundoProducao(world) {
-    try {
-        const res = await fetch('./data/mapa.json', { cache: 'no-store' });
-        if (!res.ok) throw new Error('Arquivo mapa.json não encontrado');
-        const lista = await res.json();
-        // O arquivo inicial pode estar vazio até o primeiro mapa ser exportado
-        // pelo editor. Nesse caso, o chamador cria o mundo plano padrão.
-        if (!Array.isArray(lista) || lista.length === 0) return false;
+async function fetchMap(url) {
+    const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
+    if (!response.ok) throw new Error(`Falha ao carregar mapa (${response.status})`);
+    return response.json();
+}
 
-        world.clear();
-        for (const b of lista) {
-            world.set(`${b.x},${b.y},${b.z}`, b);
-        }
-        return true;
-    } catch (err) {
-        return false;
+// JSON estático é a via rápida; a API é o fallback quando o arquivo ainda não existe.
+export async function carregarMundoOficial(world, blockTypes) {
+    let payload = null;
+    try { payload = await fetchMap(WORLD_STATIC_URL); } catch { /* fallback */ }
+    if (!payload || payload.exists !== true) {
+        try { payload = await fetchMap(WORLD_API_URL); } catch { return { exists: false, spawn: null }; }
     }
+    const spawn = applyOfficialMap(world, blockTypes, payload);
+    return { exists: Boolean(spawn), spawn, updatedAt: payload.updated_at || null };
 }
 
-// Baixa o arquivo mapa.json pronto para você colocar na pasta data/
-export function exportarMapaJSON(world) {
-    const lista = Array.from(world.values());
-    const jsonString = JSON.stringify(lista);
-    const blob = new Blob([jsonString], { type: 'application/json' });
+export function exportarMapaJSON(world, blockTypes) {
+    const blocks = Array.from(world.values()).flatMap(block => {
+        const dbId = blockTypes[block.type]?.dbId;
+        return dbId ? [[block.x, block.y, block.z, dbId]] : [];
+    });
+    const blob = new Blob([JSON.stringify({ exists: true, slug: 'main', blocks }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-
     const a = document.createElement('a');
-    a.href = url;
-    a.download = 'mapa.json';
-    a.click();
+    a.href = url; a.download = 'world_main.json'; a.click();
     URL.revokeObjectURL(url);
 }

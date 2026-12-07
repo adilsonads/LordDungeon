@@ -27,7 +27,12 @@
 
     <!-- Aviso flutuante exclusivo do Modo Editor -->
     <div id="editor-hud" class="hidden">
-        <b>MODO EDITOR</b> | <b>Espaço/Shift</b>: Voar | <b>B</b>: Pincel (<span id="brushSize">1x1</span>) | <b>F9</b>: Baixar mapa.json
+        <b>MODO EDITOR</b> | <b>Espaço/Shift</b>: Voar | <b>B</b>: Pincel (<span id="brushSize">1x1</span>)
+        <div class="editor-map-actions">
+            <button type="button" id="btn-save-official-map">💾 Salvar Mapa Oficial</button>
+            <button type="button" id="btn-reload-official-map">🔄 Recarregar Mapa Oficial</button>
+        </div>
+        <div id="editor-map-status" aria-live="polite"></div>
     </div>
 
     <!-- Menu de Pausa In-Game (Abre ao pressionar ESC e destravar o ponteiro) -->
@@ -39,7 +44,7 @@
             <div class="menu-buttons">
                 <button type="button" id="btn-resume-game" class="mc-btn">▶ Continuar Jogando</button>
                 <button type="button" id="btn-save-game" class="mc-btn secondary">💾 Salvar Progresso</button>
-                <button type="button" id="btn-reset-test" class="mc-btn danger hidden">🗑 Limpar Rascunho do Editor</button>
+                <button type="button" id="btn-reset-test" class="mc-btn danger hidden">🔄 Recarregar Mapa Oficial</button>
                 <button type="button" id="btn-back-lobby" class="mc-btn danger">🚪 Voltar ao Lobby</button>
             </div>
 
@@ -114,6 +119,6 @@
         </div>
     </div>
 
-    <script type="module" src="src/js/script.js?v=14"></script>
+    <script type="module" src="src/js/script.js?v=15"></script>
 </body>
 </html>

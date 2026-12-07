@@ -444,7 +444,7 @@ let hoverTarget = null;
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 canvas.addEventListener('mousedown', (e) => {
-    if (e.button === 2) {
+    if (e.button === 1) {
         isOrbiting = true;
         lastMouseX = e.clientX;
         lastMouseY = e.clientY;

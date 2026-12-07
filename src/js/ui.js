@@ -205,7 +205,7 @@ function handleSlotClick(e, storageArray, index) {
                 heldItem = slotItem;
             }
         }
-    } else if (e.button === 2) {
+    } else if (e.button === 1) {
         // --- CLIQUE DIREITO ---
         if (!heldItem && slotItem) {
             // Pega metade da pilha (arredondado para cima)

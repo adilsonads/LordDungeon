@@ -1,11 +1,12 @@
-import { CHUNK_SIZE, buildChunkMesh, createAssetGeometryCache } from './mesher.js?v=14';
-import { gerarMundoPlano, salvarRascunhoLocal, carregarMundoTeste, carregarMundoProducao, exportarMapaJSON } from './worldManager.js?v=14';
-import { particles, drops, spawnBreakParticles, spawnDrop, updateEntities } from './entities.js?v=14';
-import { initUI, isInventoryOpen, activeHotbarSlot, setActiveHotbarSlot, toggleInventory, addItemToInventory, consumeActiveItem, inventory, renderInventoryUI } from './ui.js?v=14';
+import { CHUNK_SIZE, buildChunkMesh, createAssetGeometryCache } from './mesher.js?v=15';
+import { gerarMundoPlano, carregarMundoOficial, exportarMapaJSON } from './worldManager.js?v=15';
+import { particles, drops, spawnBreakParticles, spawnDrop, updateEntities } from './entities.js?v=15';
+import { initUI, isInventoryOpen, activeHotbarSlot, setActiveHotbarSlot, toggleInventory, addItemToInventory, consumeActiveItem, inventory, renderInventoryUI } from './ui.js?v=15';
 
 const ACTIVE_LAUNCH_KEY = 'lord_dungeon_active_session_v1';
 const CHARS_STORAGE_KEY = 'lord_dungeon_chars_preview_v1';
 const API_CHARACTERS_URL = new URL('../../api/characters.php', import.meta.url).href;
+const API_WORLD_URL = new URL('../../api/world.php', import.meta.url).href;
 const LOBBY_URL = new URL('../../lobby.html', import.meta.url).href;
 
 const canvas = document.getElementById('gameCanvas');
@@ -92,7 +93,9 @@ const fsSource = `
         
         if (uCracking > 0.5) {
             vec4 crack = texture2D(uCrackTex, vCrackUV);
-            finalColor = mix(finalColor, crack.rgb, crack.a);
+            if (crack.a < 0.05) discard;
+            gl_FragColor = vec4(crack.rgb, crack.a);
+            return;
         }
         float distanceToCamera = length(vWorldPos - uCameraPos);
         float fog = 1.0 - exp(-pow(distanceToCamera * uFogDensity, 2.0));
@@ -362,7 +365,7 @@ async function carregarAssetsCustomizados() {
         }
 
         if (!assets.some(asset => Number(asset.id) === 1)) {
-            throw new Error('O asset obrigatório de grama (ID 1) não existe no catálogo.');
+            throw new Error('O asset obrigatório de grama (ID 2) não existe no catálogo.');
         }
         return assets.map(a => 1000 + Number(a.id));
     } catch (erro) {
@@ -531,19 +534,72 @@ function getRequiredElement(id) {
 const pauseMenu = getRequiredElement('pause-menu');
 const pauseSubtitle = document.getElementById('pause-subtitle');
 const pauseStatus = document.getElementById('pause-status');
+const editorMapStatus = document.getElementById('editor-map-status');
 const btnResumeGame = getRequiredElement('btn-resume-game');
 const btnSaveGame = getRequiredElement('btn-save-game');
 const btnResetTest = getRequiredElement('btn-reset-test');
 const btnBackLobby = getRequiredElement('btn-back-lobby');
+const btnSaveOfficialMap = getRequiredElement('btn-save-official-map');
+const btnReloadOfficialMap = getRequiredElement('btn-reload-official-map');
 
 const hudCharName = document.getElementById('hud-char-name');
 const hudCharLevel = document.getElementById('hud-char-level');
 const hudCharHp = document.getElementById('hud-char-hp');
 
 function setPauseStatus(msg, type = 'error') {
-    if (!pauseStatus) return;
-    pauseStatus.textContent = msg;
-    pauseStatus.className = `mc-status ${type}`;
+    if (pauseStatus) {
+        pauseStatus.textContent = msg;
+        pauseStatus.className = `mc-status ${type}`;
+    }
+    if (editorMapStatus) {
+        editorMapStatus.textContent = msg;
+        editorMapStatus.className = type;
+    }
+}
+
+function serializarMapaOficial() {
+    return Array.from(world.values()).flatMap((block) => {
+        const dbId = BLOCK_TYPES[block.type]?.dbId;
+        return dbId ? [[block.x, block.y, block.z, dbId]] : [];
+    });
+}
+
+async function recarregarMapaOficial() {
+    btnReloadOfficialMap.disabled = true;
+    try {
+        const oficial = await carregarMundoOficial(world, BLOCK_TYPES);
+        const spawn = oficial.exists ? oficial.spawn : gerarMundoPlano(world, BLOCK_TYPES);
+        initializeWorldChunks();
+        rebuildDirtyChunkMeshes();
+        if (spawn) posicionarJogadorEmLocalSeguro(spawn);
+        setPauseStatus(oficial.exists ? 'Mapa oficial recarregado.' : 'Ainda não há mapa oficial: terreno padrão carregado.', 'success');
+    } catch (error) {
+        setPauseStatus(error.message || 'Não foi possível recarregar o mapa oficial.', 'error');
+    } finally {
+        btnReloadOfficialMap.disabled = false;
+    }
+}
+
+async function salvarMapaOficial() {
+    btnSaveOfficialMap.disabled = true;
+    try {
+        const res = await fetch(API_WORLD_URL, {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({
+                slug: 'main', nome: 'Mapa Principal',
+                spawn: { x: Number(player.x.toFixed(2)), y: Number(player.y.toFixed(2)), z: Number(player.z.toFixed(2)) },
+                blocks: serializarMapaOficial()
+            })
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.success) throw new Error(data?.message || 'Falha ao salvar o mapa oficial.');
+        setPauseStatus(`Mapa oficial salvo (${data.blocks.length} blocos).`, 'success');
+    } catch (error) {
+        setPauseStatus(error.message || 'Não foi possível salvar o mapa oficial.', 'error');
+    } finally {
+        btnSaveOfficialMap.disabled = false;
+    }
 }
 
 function loadLaunchSession() {
@@ -589,7 +645,7 @@ document.addEventListener('keydown', (e) => {
             document.getElementById('brushSize').textContent = `${brushSize}x${brushSize}`;
         }
         if (e.code === 'F9') {
-            exportarMapaJSON(world);
+            exportarMapaJSON(world, BLOCK_TYPES);
         }
     }
 
@@ -676,7 +732,6 @@ function aplicarPincelEditor(cx, cy, cz, typeId) {
             setBlock(cx + dx, cy, cz + dz, typeId);
         }
     }
-    salvarRascunhoLocal(world);
 }
 
 window.addEventListener('mousedown', (e) => {
@@ -883,6 +938,10 @@ function loop(now) {
         const block = getBlock(targetBlock.hit.x, targetBlock.hit.y, targetBlock.hit.z);
         if (block && BLOCK_TYPES[block.type]) {
             const stage = Math.min(9, Math.floor(breakProgress * 10));
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+            gl.depthMask(false);
+
             gl.activeTexture(gl.TEXTURE0);
             gl.bindTexture(gl.TEXTURE_2D, crackTextures[stage]);
             gl.uniform1i(uCrackTex, 0);
@@ -894,6 +953,9 @@ function loop(now) {
             gl.polygonOffset(-1, -1);
             gl.drawArrays(gl.TRIANGLES, 0, 36);
             gl.disable(gl.POLYGON_OFFSET_FILL);
+
+            gl.depthMask(true);
+            gl.disable(gl.BLEND);
         }
     }
 
@@ -932,8 +994,7 @@ function loop(now) {
 // --- 9. SALVAMENTO DE PROGRESSO DO PERSONAGEM ---
 async function salvarProgressoPersonagem() {
     if (gameMode === 'test') {
-        salvarRascunhoLocal(world);
-        setPauseStatus('Rascunho do mapa salvo no navegador!', 'success');
+        await salvarMapaOficial();
         return;
     }
 
@@ -1018,7 +1079,8 @@ async function iniciarJogo() {
     if (isEditor) {
         // --- MODO EDITOR ---
         gameMode = 'test';
-        carregarMundoTeste(world, BLOCK_TYPES);
+        const oficial = await carregarMundoOficial(world, BLOCK_TYPES);
+        const spawn = oficial.exists ? oficial.spawn : gerarMundoPlano(world, BLOCK_TYPES);
         editorHud.classList.remove('hidden');
         btnResetTest.classList.remove('hidden');
         hudCharName.textContent = activeLaunch.account?.username || 'Admin';
@@ -1026,16 +1088,12 @@ async function iniciarJogo() {
         hudCharHp.textContent = 'Voo Livre';
         pauseSubtitle.textContent = 'Modo Editor de Mapa';
 
-        player.x = 0.5;
-        player.y = 4;
-        player.z = 0.5;
+        posicionarJogadorEmLocalSeguro(spawn);
     } else {
         // --- MODO JOGO (PRODUÇÃO) ---
         gameMode = 'prod';
-        const carregou = await carregarMundoProducao(world);
-        if (!carregou) {
-            gerarMundoPlano(world, BLOCK_TYPES);
-        }
+        const oficial = await carregarMundoOficial(world, BLOCK_TYPES);
+        const officialSpawn = oficial.exists ? oficial.spawn : gerarMundoPlano(world, BLOCK_TYPES);
 
         const char = activeLaunch.character;
         hudCharName.textContent = char?.name || 'Aventureiro';
@@ -1051,8 +1109,10 @@ async function iniciarJogo() {
             }
         }
 
-        // Restaura posição salva (ou spawn seguro padrão)
-        posicionarJogadorEmLocalSeguro(char?.position);
+        // Personagens recém-criados usam o spawn oficial; saves existentes preservam posição.
+        const pos = char?.position;
+        const isNewCharacter = !pos || (Number(pos.x) === 0 && Number(pos.y) === 10 && Number(pos.z) === 0);
+        posicionarJogadorEmLocalSeguro(isNewCharacter ? officialSpawn : pos);
     }
 
     player.vy = 0;
@@ -1069,13 +1129,9 @@ async function iniciarJogo() {
 
     btnSaveGame.addEventListener('click', salvarProgressoPersonagem);
 
-    btnResetTest.addEventListener('click', () => {
-        localStorage.removeItem('minicraft_mapa_teste');
-        carregarMundoTeste(world, BLOCK_TYPES);
-        initializeWorldChunks();
-        rebuildDirtyChunkMeshes();
-        setPauseStatus('Rascunho limpo e mapa plano recriado!', 'success');
-    });
+    btnResetTest.addEventListener('click', recarregarMapaOficial);
+    btnSaveOfficialMap.addEventListener('click', salvarMapaOficial);
+    btnReloadOfficialMap.addEventListener('click', recarregarMapaOficial);
 
     btnBackLobby.addEventListener('click', () => {
         window.location.href = LOBBY_URL;

@@ -2,12 +2,12 @@
 export const CHUNK_SIZE = 8;
 const STRIDE = 14;
 const FACES = [
-    { dir:[0,0,1], axes:[0,1], verts:[[0,0,1],[1,0,1],[1,1,1],[0,0,1],[1,1,1],[0,1,1]] },
-    { dir:[0,0,-1], axes:[0,1], verts:[[1,0,0],[0,0,0],[0,1,0],[1,0,0],[0,1,0],[1,1,0]] },
-    { dir:[0,1,0], axes:[0,2], verts:[[0,1,1],[1,1,1],[1,1,0],[0,1,1],[1,1,0],[0,1,0]] },
-    { dir:[0,-1,0], axes:[0,2], verts:[[0,0,0],[1,0,0],[1,0,1],[0,0,0],[1,0,1],[0,0,1]] },
-    { dir:[1,0,0], axes:[2,1], verts:[[1,0,1],[1,0,0],[1,1,0],[1,0,1],[1,1,0],[1,1,1]] },
-    { dir:[-1,0,0], axes:[2,1], verts:[[0,0,0],[0,0,1],[0,1,1],[0,0,0],[0,1,1],[0,1,0]] }
+    { dir:[0,0,1], axes:[0,1], verts:[[0,0,1],[1,0,1],[1,1,1],[0,0,1],[1,1,1],[0,1,1]] },   // 0: +Z (Lateral Frente)
+    { dir:[0,0,-1], axes:[0,1], verts:[[1,0,0],[0,0,0],[0,1,0],[1,0,0],[0,1,0],[1,1,0]] },  // 1: -Z (Lateral Trás)
+    { dir:[0,1,0], axes:[0,2], verts:[[0,1,1],[1,1,1],[1,1,0],[0,1,1],[1,1,0],[0,1,0]] },   // 2: +Y (Topo)
+    { dir:[0,-1,0], axes:[0,2], verts:[[0,0,0],[1,0,0],[1,0,1],[0,0,0],[1,0,1],[0,0,1]] },  // 3: -Y (Base)
+    { dir:[1,0,0], axes:[2,1], verts:[[1,0,1],[1,0,0],[1,1,0],[1,0,1],[1,1,0],[1,1,1]] },   // 4: +X (Lateral Direita)
+    { dir:[-1,0,0], axes:[2,1], verts:[[0,0,0],[0,0,1],[0,1,1],[0,0,0],[0,1,1],[0,1,0]] }   // 5: -X (Lateral Esquerda)
 ];
 
 function isTerrainCube(def) {
@@ -109,8 +109,6 @@ export function buildChunkMesh(world,getBlock,blockTypes,assetCache,cx,cz) {
             const face=FACES[i], rect=atlasRect(def,i), hasTex=rect?1:0;
             for(const v of face.verts) {
                 const uBase=v[face.axes[0]];
-                // Canvas 2D e WebGL possuem origem vertical oposta. Nas
-                // laterais, y=1 do bloco precisa amostrar o topo da imagem.
                 const vBase=(i === 0 || i === 1 || i === 4 || i === 5)
                     ? 1 - v[face.axes[1]]
                     : v[face.axes[1]];
