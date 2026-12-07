@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Craft RPG - Login</title>
+    <link rel="stylesheet" href="src/css/login.css">
+</head>
+<body>
+    <main id="login-screen" class="mc-auth-container">
+        <div class="mc-window mc-auth-box">
+            <h1 class="mc-title">MINI CRAFT RPG</h1>
+            <p class="mc-subtitle">Acesse sua conta ou inicie uma sessão local</p>
+
+            <!-- Abas de Alternância: Entrar / Criar Conta -->
+            <div class="mc-auth-tabs" role="tablist">
+                <button type="button" id="tab-login" class="mc-tab active" data-target="form-login">Entrar</button>
+                <button type="button" id="tab-register" class="mc-tab" data-target="form-register">Criar Conta</button>
+            </div>
+
+            <!-- Formulário de Login -->
+            <form id="form-login" class="mc-auth-form" autocomplete="off">
+                <div class="mc-field">
+                    <label for="login-username" class="mc-label">Usuário</label>
+                    <input type="text" id="login-username" class="mc-input" placeholder="Seu nick de aventureiro" required minlength="3" maxlength="20">
+                </div>
+
+                <div class="mc-field">
+                    <label for="login-password" class="mc-label">Senha</label>
+                    <input type="password" id="login-password" class="mc-input" placeholder="••••••••" required minlength="4">
+                </div>
+
+                <button type="submit" id="btn-submit-login" class="mc-btn">▶ Entrar no Lobby</button>
+            </form>
+
+            <!-- Formulário de Registro -->
+            <form id="form-register" class="mc-auth-form hidden" autocomplete="off">
+                <div class="mc-field">
+                    <label for="reg-username" class="mc-label">Novo Usuário</label>
+                    <input type="text" id="reg-username" class="mc-input" placeholder="Escolha um nick único" required minlength="3" maxlength="20">
+                </div>
+
+                <div class="mc-field">
+                    <label for="reg-password" class="mc-label">Senha</label>
+                    <input type="password" id="reg-password" class="mc-input" placeholder="Mínimo 4 caracteres" required minlength="4">
+                </div>
+
+                <div class="mc-field">
+                    <label for="reg-password-confirm" class="mc-label">Confirmar Senha</label>
+                    <input type="password" id="reg-password-confirm" class="mc-input" placeholder="Repita a senha" required minlength="4">
+                </div>
+
+                <button type="submit" id="btn-submit-register" class="mc-btn editor">✔ Criar Conta e Entrar</button>
+            </form>
+
+            <div class="mc-divider"><span>ou</span></div>
+
+            <!-- Acesso Rápido Offline (Single-player sem senha) -->
+            <button type="button" id="btn-offline-play" class="mc-btn secondary">⚡ Jogar Offline (Convidado)</button>
+
+            <p id="auth-status" class="mc-status" aria-live="polite"></p>
+        </div>
+    </main>
+
+    <script type="module" src="src/js/auth.js?v=2"></script>
+</body>
+</html>

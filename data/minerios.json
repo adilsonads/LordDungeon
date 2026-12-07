@@ -1,0 +1,38 @@
+[
+  {
+    "id": 4,
+    "nome": "Minério de Carvão",
+    "descricao": "Combustível básico (Camada <= 2)",
+    "categoria": "minerio",
+    "cor": [0.16, 0.18, 0.20],
+    "specular": 0.18,
+    "dureza": 1.20,
+    "minY": -10,
+    "maxY": 2,
+    "raridade": 0.12
+  },
+  {
+    "id": 5,
+    "nome": "Minério de Ferro",
+    "descricao": "Metal resistente (Camada <= -1)",
+    "categoria": "minerio",
+    "cor": [0.62, 0.50, 0.42],
+    "specular": 0.28,
+    "dureza": 1.60,
+    "minY": -10,
+    "maxY": -1,
+    "raridade": 0.07
+  },
+  {
+    "id": 6,
+    "nome": "Minério de Diamante",
+    "descricao": "Gema rara e preciosa (Camada <= -4)",
+    "categoria": "minerio",
+    "cor": [0.22, 0.68, 0.74],
+    "specular": 0.36,
+    "dureza": 2.50,
+    "minY": -10,
+    "maxY": -4,
+    "raridade": 0.025
+  }
+]

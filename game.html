@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lord Dungeon - Mundo</title>
+    <link rel="stylesheet" href="src/css/style.css">
+    <link rel="stylesheet" href="src/css/intereface.css">
+    <link rel="stylesheet" href="src/css/gameHud.css">
+</head>
+<body>
+    <!-- Viewport WebGL 3D -->
+    <canvas id="gameCanvas"></canvas>
+    <div id="crosshair">+</div>
+
+    <!-- HUD Superior Esquerdo: Status do Personagem e Bloco na Mão -->
+    <div id="hud">
+        <div class="ld-char-hud">
+            <strong id="hud-char-name">Aventureiro</strong>
+            <span id="hud-char-level" class="ld-hud-tag">Nv. 1</span>
+            <span id="hud-char-hp" class="ld-hud-hp">HP: 100/100</span>
+        </div>
+        <div class="ld-block-hud">
+            Mão: <span id="blockType">Mão Vazia</span> | Teclas 1-9 ou Scroll
+        </div>
+    </div>
+
+    <!-- Aviso flutuante exclusivo do Modo Editor -->
+    <div id="editor-hud" class="hidden">
+        <b>MODO EDITOR</b> | <b>Espaço/Shift</b>: Voar | <b>B</b>: Pincel (<span id="brushSize">1x1</span>) | <b>F9</b>: Baixar mapa.json
+    </div>
+
+    <!-- Menu de Pausa In-Game (Abre ao pressionar ESC e destravar o ponteiro) -->
+    <div id="pause-menu" class="hidden">
+        <div class="mc-window ld-pause-box">
+            <h2 class="mc-title">JOGO PAUSADO</h2>
+            <p id="pause-subtitle" class="mc-subtitle">Reino de Aethelgard</p>
+
+            <div class="menu-buttons">
+                <button type="button" id="btn-resume-game" class="mc-btn">▶ Continuar Jogando</button>
+                <button type="button" id="btn-save-game" class="mc-btn secondary">💾 Salvar Progresso</button>
+                <button type="button" id="btn-reset-test" class="mc-btn danger hidden">🗑 Limpar Rascunho do Editor</button>
+                <button type="button" id="btn-back-lobby" class="mc-btn danger">🚪 Voltar ao Lobby</button>
+            </div>
+
+            <p id="pause-status" class="mc-status" aria-live="polite"></p>
+        </div>
+    </div>
+
+    <!-- Hotbar fixa na parte inferior da tela durante o jogo -->
+    <div id="hotbar-container">
+        <div id="hotbar" class="mc-grid-9"></div>
+    </div>
+
+    <!-- Modal do Inventário (Abre/Fecha com a tecla E) -->
+    <div id="inventory-modal" class="hidden">
+        <div class="mc-window">
+            <!-- Parte Superior: Armadura, Personagem e Fabricação -->
+            <div class="mc-top-section">
+                <!-- Coluna de Armadura (4 slots) -->
+                <div class="mc-armor-col">
+                    <div class="mc-slot armor-helmet" title="Capacete"></div>
+                    <div class="mc-slot armor-chest" title="Peitoral"></div>
+                    <div class="mc-slot armor-legs" title="Calças"></div>
+                    <div class="mc-slot armor-boots" title="Botas"></div>
+                </div>
+
+                <!-- Visor Preto do Personagem -->
+                <div class="mc-player-preview">
+                    <div class="steve-sprite">
+                        <div class="steve-head">
+                            <div class="steve-hair"></div>
+                            <div class="steve-eyes"></div>
+                            <div class="steve-mouth"></div>
+                        </div>
+                        <div class="steve-torso">
+                            <div class="steve-arm left"></div>
+                            <div class="steve-arm right"></div>
+                        </div>
+                        <div class="steve-legs">
+                            <div class="steve-leg"></div>
+                            <div class="steve-leg"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slot de Escudo (Segunda Mão) -->
+                <div class="mc-offhand-col">
+                    <div class="mc-slot armor-shield" title="Segunda Mão"></div>
+                </div>
+
+                <!-- Área de Fabricação (2x2 -> Resultado + Livro) -->
+                <div class="mc-crafting-area">
+                    <div class="mc-label">Fabricação</div>
+                    <div class="mc-crafting-row">
+                        <div class="mc-craft-grid" id="craft-grid">
+                            <div class="mc-slot"></div>
+                            <div class="mc-slot"></div>
+                            <div class="mc-slot"></div>
+                            <div class="mc-slot"></div>
+                        </div>
+                        <div class="mc-arrow">➔</div>
+                        <div class="mc-slot mc-craft-result" id="craft-result"></div>
+                    </div>
+                    <div class="mc-recipe-btn" title="Livro de Receitas">📗</div>
+                </div>
+            </div>
+
+            <!-- Grade Principal do Inventário (3 linhas x 9 colunas = 27 slots) -->
+            <div class="mc-main-inv mc-grid-9" id="inv-main-grid"></div>
+
+            <!-- Barra Rápida dentro do Inventário (1 linha x 9 colunas = 9 slots) -->
+            <div class="mc-inv-hotbar mc-grid-9" id="inv-hotbar-grid"></div>
+        </div>
+    </div>
+
+    <script type="module" src="src/js/script.js?v=14"></script>
+</body>
+</html>

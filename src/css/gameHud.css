@@ -1,0 +1,170 @@
+/* /src/css/gameHud.css */
+/* Estilos da HUD In-Game (Status do Personagem, Barra de Editor e Menu de Pausa) */
+
+/* Reposiciona a HUD de texto para o canto superior esquerdo, liberando o rodapé para a hotbar */
+#hud {
+    top: 12px;
+    left: 12px;
+    bottom: auto;
+    transform: none;
+    background: rgba(16, 20, 26, 0.84);
+    border: 2px solid #555555;
+    box-shadow: 0 0 0 2px #000000;
+    padding: 8px 12px;
+    border-radius: 0;
+    font-family: 'Courier New', Courier, monospace;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 6;
+}
+
+.ld-char-hud {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #ffffff;
+    text-shadow: 1.5px 1.5px 0 #1e1e1e;
+}
+
+.ld-hud-tag {
+    background: #3a5a32;
+    border: 1px solid #6fa361;
+    color: #b7ff9e;
+    padding: 1px 6px;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+.ld-hud-hp {
+    color: #ff6b6b;
+    font-weight: bold;
+    font-size: 12px;
+}
+
+.ld-block-hud {
+    font-size: 12px;
+    color: #cccccc;
+    text-shadow: 1px 1px 0 #1e1e1e;
+}
+
+#blockType {
+    color: #ffff55;
+    font-weight: bold;
+}
+
+/* Aviso superior do Modo Editor */
+#editor-hud {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    left: auto;
+    transform: none;
+    background: rgba(20, 40, 70, 0.88);
+    border: 2px solid #78a3cf;
+    box-shadow: 0 0 0 2px #000000;
+    color: #ffffff;
+    padding: 8px 12px;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 12px;
+    z-index: 10;
+    pointer-events: none;
+}
+
+/* Menu de Pausa In-Game (ESC) */
+#pause-menu {
+    position: absolute;
+    inset: 0;
+    background: rgba(10, 13, 18, 0.78);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    font-family: 'Courier New', Courier, monospace;
+    color: #ffffff;
+}
+
+.ld-pause-box {
+    width: min(380px, 92vw);
+    align-items: center;
+    text-align: center;
+    padding: 20px 22px;
+}
+
+.ld-pause-box .mc-title {
+    font-size: 30px;
+    margin: 0 0 4px;
+    color: #ffffff;
+    text-shadow: 3px 3px 0 #1e1e1e;
+    letter-spacing: 2px;
+}
+
+.ld-pause-box .mc-subtitle {
+    color: #ffff55;
+    margin: 0 0 18px;
+    font-size: 14px;
+    text-shadow: 2px 2px 0 #1e1e1e;
+}
+
+.ld-pause-box .menu-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+}
+
+.ld-pause-box .mc-btn {
+    width: 100%;
+    padding: 12px 16px;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 14px;
+    font-weight: bold;
+    color: #ffffff;
+    background: #727272;
+    border: 3px solid;
+    border-color: #aaaaaa #373737 #373737 #aaaaaa;
+    box-shadow: 0 0 0 2px #000000;
+    text-shadow: 2px 2px 0 #222222;
+    cursor: pointer;
+}
+
+.ld-pause-box .mc-btn:hover:not(:disabled) {
+    background: #5a7d4c;
+    border-color: #88b874 #2b3d24 #2b3d24 #88b874;
+}
+
+.ld-pause-box .mc-btn.secondary {
+    background: #4c6b8a;
+    border-color: #78a3cf #243547 #243547 #78a3cf;
+}
+
+.ld-pause-box .mc-btn.secondary:hover:not(:disabled) {
+    background: #5b7fa3;
+}
+
+.ld-pause-box .mc-btn.danger {
+    background: #7a3333;
+    border-color: #b55a5a #3d1616 #3d1616 #b55a5a;
+}
+
+.ld-pause-box .mc-btn.danger:hover:not(:disabled) {
+    background: #963e3e;
+}
+
+.ld-pause-box .mc-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.ld-pause-box .mc-status {
+    margin: 10px 0 0;
+    font-size: 13px;
+    min-height: 18px;
+    color: #ff7777;
+    text-shadow: 1px 1px 0 #1e1e1e;
+}
+
+.ld-pause-box .mc-status.success {
+    color: #7dff7a;
+}
