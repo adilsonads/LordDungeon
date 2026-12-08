@@ -1,10 +1,8 @@
-// Mapa oficial (banco/JSON) separado de qualquer progresso do personagem.
-
-const WORLD_STATIC_URL = new URL('../../data/world_main.json', import.meta.url).href;
-const WORLD_API_URL = new URL('../../api/world.php?slug=main', import.meta.url).href;
+// Mapa oficial (JSON/API/offline) separado de qualquer progresso do personagem.
+import { dataStore } from './services/DataStoreService.js?v=22';
 
 function getDatabaseSurfaceBlockId(blockTypes) {
-    const surface = Object.values(blockTypes).find(block => block.dbId === 1);
+    const surface = Object.values(blockTypes).find(block => Number(block.dbId) === 2);
     if (!surface) throw new Error('O asset de grama game_assets.id = 2 não foi carregado.');
     return surface.id;
 }
@@ -39,19 +37,9 @@ function applyOfficialMap(world, blockTypes, payload) {
     return payload.spawn || { x: 0.5, y: 3, z: 0.5 };
 }
 
-async function fetchMap(url) {
-    const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
-    if (!response.ok) throw new Error(`Falha ao carregar mapa (${response.status})`);
-    return response.json();
-}
-
-// JSON estático é a via rápida; a API é o fallback quando o arquivo ainda não existe.
 export async function carregarMundoOficial(world, blockTypes) {
-    let payload = null;
-    try { payload = await fetchMap(WORLD_STATIC_URL); } catch { /* fallback */ }
-    if (!payload || payload.exists !== true) {
-        try { payload = await fetchMap(WORLD_API_URL); } catch { return { exists: false, spawn: null }; }
-    }
+    const payload = (await dataStore.bootstrap()).world;
+    if (!payload || payload.exists !== true) return { exists: false, spawn: null };
     const spawn = applyOfficialMap(world, blockTypes, payload);
     return { exists: Boolean(spawn), spawn, updatedAt: payload.updated_at || null };
 }

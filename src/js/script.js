@@ -1,10 +1,11 @@
-import { CHUNK_SIZE, buildChunkMesh, createAssetGeometryCache } from './mesher.js?v=16';
-import { gerarMundoPlano, carregarMundoOficial, exportarMapaJSON } from './worldManager.js?v=16';
-import { particles, drops, spawnBreakParticles, spawnDrop, updateEntities } from './entities.js?v=16';
-import { initUI, isInventoryOpen, activeHotbarSlot, setActiveHotbarSlot, toggleInventory, addItemToInventory, consumeActiveItem, inventory, renderInventoryUI } from './ui.js?v=16';
-import { RulesEngine } from './services/RulesEngine.js?v=16';
-import { ZoneEditorController } from './controllers/ZoneEditorController.js?v=16';
-import { ZoneOverlayView } from './views/ZoneOverlayView.js?v=16';
+import { CHUNK_SIZE, buildChunkMesh, createAssetGeometryCache } from './mesher.js?v=22';
+import { gerarMundoPlano, carregarMundoOficial, exportarMapaJSON } from './worldManager.js?v=22';
+import { particles, drops, spawnBreakParticles, spawnDrop, updateEntities } from './entities.js?v=22';
+import { initUI, isInventoryOpen, activeHotbarSlot, setActiveHotbarSlot, toggleInventory, addItemToInventory, consumeActiveItem, inventory, renderInventoryUI, equipCreativeAsset } from './ui.js?v=22';
+import { RulesEngine } from './services/RulesEngine.js?v=22';
+import { ZoneEditorController } from './controllers/ZoneEditorController.js?v=22';
+import { ZoneOverlayView } from './views/ZoneOverlayView.js?v=22';
+import { dataStore } from './services/DataStoreService.js?v=22';
 
 const ACTIVE_LAUNCH_KEY = 'lord_dungeon_active_session_v1';
 const CHARS_STORAGE_KEY = 'lord_dungeon_chars_preview_v1';
@@ -247,17 +248,24 @@ let rebuildScheduled = false;
 let textureAtlas = null;
 
 function texturePath(def, face) {
-    const top = def.tex_topo || '';
+    const top = typeof def.tex_topo === 'string' ? def.tex_topo : '';
     if (face === 'top') return top;
-    if (face === 'base') return def.tex_base || top;
-    return def.tex_lado || top;
+    if (face === 'base') return typeof def.tex_base === 'string' && def.tex_base ? def.tex_base : top;
+    return typeof def.tex_lado === 'string' && def.tex_lado ? def.tex_lado : top;
 }
 
 function loadAtlasImage(path) {
     return new Promise((resolve) => {
+        if (typeof path !== 'string' || path.trim() === '') { resolve(null); return; }
         const image = new Image();
         image.onload = () => resolve({ path, image });
         image.onerror = () => resolve(null);
+        // Data URLs não recebem prefixo nem cache-busting: qualquer alteração
+        // no base64 altera a própria URL. URLs HTTP também são preservadas.
+        if (/^data:image\//i.test(path) || /^https?:\/\//i.test(path)) {
+            image.src = path;
+            return;
+        }
         const imageUrl = new URL(`../../${path.replace(/^\.?\//, '')}`, import.meta.url);
         imageUrl.searchParams.set('v', String(Date.now()));
         image.src = imageUrl.href;
@@ -333,16 +341,17 @@ function rgbFloatToCss([r, g, b]) {
 // Busca os assets criados no Voxel Studio (MySQL -> api/assets.php) e registra no jogo
 async function carregarAssetsCustomizados() {
     try {
-        const apiUrl = new URL('../../api/assets.php', import.meta.url).href;
-        const response = await fetch(apiUrl, { credentials: 'same-origin', cache: 'no-store' });
-        if (!response.ok) return [];
-
-        const data = await response.json();
+        const data = await dataStore.bootstrap();
         const assets = data.assets || [];
 
         for (const asset of assets) {
             const gameBlockId = 1000 + Number(asset.id); // IDs >= 1001 para não colidir com naturais/minérios
-            const voxels = Array.isArray(asset.voxels) ? asset.voxels : [];
+            // Assets micro-voxel não precisam de textura. Descarta somente voxels
+            // inválidos para impedir que uma entrada legada quebre a malha inteira.
+            const voxels = (Array.isArray(asset.voxels) ? asset.voxels : []).filter((voxel) =>
+                Number.isInteger(Number(voxel?.x)) && Number.isInteger(Number(voxel?.y)) &&
+                Number.isInteger(Number(voxel?.z)) && Array.isArray(voxel?.cor) && voxel.cor.length === 3
+            ).map((voxel) => ({ ...voxel, x: Number(voxel.x), y: Number(voxel.y), z: Number(voxel.z) }));
             const isTerrainAsset = ['bloco', 'minerio'].includes(asset.categoria);
             if (!isTerrainAsset && voxels.length === 0) continue;
 
@@ -353,7 +362,8 @@ async function carregarAssetsCustomizados() {
                 sg += v.cor[1];
                 sb += v.cor[2];
             }
-            const avgColor = voxels.length ? [sr / voxels.length, sg / voxels.length, sb / voxels.length] : [0.48, 0.62, 0.38];
+            const definedColor = Array.isArray(asset.cor) && asset.cor.length === 3 ? asset.cor : null;
+            const avgColor = voxels.length ? [sr / voxels.length, sg / voxels.length, sb / voxels.length] : (definedColor || [0.48, 0.62, 0.38]);
 
             BLOCK_TYPES[gameBlockId] = {
                 id: gameBlockId,
@@ -361,9 +371,9 @@ async function carregarAssetsCustomizados() {
                 nome: asset.nome,
                 categoria: asset.categoria, // 'bloco' | 'movel' | 'arma'
                 dureza: Number(asset.dureza) || 1.5,
-                tex_topo: asset.tex_topo || '',
-                tex_lado: asset.tex_lado || '',
-                tex_base: asset.tex_base || '',
+                tex_topo: typeof asset.tex_topo === 'string' ? asset.tex_topo : '',
+                tex_lado: typeof asset.tex_lado === 'string' ? asset.tex_lado : '',
+                tex_base: typeof asset.tex_base === 'string' ? asset.tex_base : '',
                 cor: avgColor,
                 corHex: rgbFloatToCss(avgColor),
                 solido: asset.categoria !== 'arma',
@@ -372,7 +382,7 @@ async function carregarAssetsCustomizados() {
             };
         }
 
-        if (!assets.some(asset => Number(asset.id) === 1)) {
+        if (!assets.some(asset => Number(asset.id) === 2)) {
             throw new Error('O asset obrigatório de grama (ID 2) não existe no catálogo.');
         }
         return assets.map(a => 1000 + Number(a.id));
@@ -561,6 +571,12 @@ let brushSize = 1;
 let activeLaunch = null;
 let rulesEngine = new RulesEngine();
 let zoneEditor = null;
+let editorBuildMode = true;
+let editorFlying = true;
+let fillTool = false;
+let fillPointA = null;
+let officialSpawn = null;
+const editorHistory = [];
 
 // Elementos da nova HUD e Menu de Pausa
 const editorHud = document.getElementById('editor-hud');
@@ -584,9 +600,14 @@ const btnSaveOfficialMap = getRequiredElement('btn-save-official-map');
 const btnReloadOfficialMap = getRequiredElement('btn-reload-official-map');
 const btnZoneTool = getRequiredElement('btn-zone-tool');
 const btnZoneSave = getRequiredElement('btn-zone-save');
+const btnEditorMode = getRequiredElement('btn-editor-mode');
+const btnFly = getRequiredElement('btn-fly');
+const btnFillTool = getRequiredElement('btn-fill-tool');
+const btnSetSpawn = getRequiredElement('btn-set-spawn');
+const btnCatalog = getRequiredElement('btn-catalog');
 const zoneHud = document.getElementById('zone-hud');
 
-async function carregarRegras() { try { const r=await fetch(API_BOOTSTRAP_URL,{cache:'no-store',credentials:'same-origin'}); const d=await r.json(); if(d.success) rulesEngine=new RulesEngine(d.zones,d.configs); return d.zones||[]; } catch { return []; } }
+async function carregarRegras() { const d=await dataStore.bootstrap(); if(d.success) rulesEngine=new RulesEngine(d.zones,d.configs,d.drops,d.recipes,d.monsters); return d.zones||[]; }
 
 const hudCharName = document.getElementById('hud-char-name');
 const hudCharLevel = document.getElementById('hud-char-level');
@@ -610,11 +631,22 @@ function serializarMapaOficial() {
     });
 }
 
+function updateEditorHud() {
+    document.getElementById('editor-mode-label').textContent = editorBuildMode ? 'EDITAR MUNDO' : 'TESTAR COMO JOGADOR';
+    btnEditorMode.textContent = `Modo Editor: ${editorBuildMode ? 'ON' : 'OFF'}`;
+    btnFly.textContent = `Voo: ${editorFlying ? 'ON' : 'OFF'}`;
+    btnFillTool.classList.toggle('active', fillTool);
+}
+function pushHistory(changes) { if (changes.length) { editorHistory.push(changes); if (editorHistory.length > 20) editorHistory.shift(); } }
+function editorSetBlock(x, y, z, type, changes) { const before=getBlock(x,y,z); changes.push({x,y,z,before:before?{...before}:null}); setBlock(x,y,z,type); }
+function undoEditor() { const changes=editorHistory.pop(); if(!changes) return; for(const change of changes.reverse()) { if(change.before) world.set(`${change.x},${change.y},${change.z}`,change.before); else world.delete(`${change.x},${change.y},${change.z}`); markChunkAndBordersDirty(change.x,change.z); } scheduleChunkRebuild(); setPauseStatus('Última alteração desfeita.','success'); }
+
 async function recarregarMapaOficial() {
     btnReloadOfficialMap.disabled = true;
     try {
         const oficial = await carregarMundoOficial(world, BLOCK_TYPES);
         const spawn = oficial.exists ? oficial.spawn : gerarMundoPlano(world, BLOCK_TYPES);
+        officialSpawn = spawn;
         initializeWorldChunks();
         rebuildDirtyChunkMeshes();
         if (spawn) posicionarJogadorEmLocalSeguro(spawn);
@@ -629,17 +661,18 @@ async function recarregarMapaOficial() {
 async function salvarMapaOficial() {
     btnSaveOfficialMap.disabled = true;
     try {
-        const res = await fetch(API_WORLD_URL, {
-            method: 'POST', credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: JSON.stringify({
-                slug: 'main', nome: 'Mapa Principal',
-                spawn: { x: Number(player.x.toFixed(2)), y: Number(player.y.toFixed(2)), z: Number(player.z.toFixed(2)) },
-                blocks: serializarMapaOficial()
-            })
-        });
-        const data = await res.json().catch(() => null);
-        if (!res.ok || !data?.success) throw new Error(data?.message || 'Falha ao salvar o mapa oficial.');
+        const payload = {
+            slug: 'main', nome: 'Mapa Principal',
+            spawn: officialSpawn || { x: Number(player.x.toFixed(2)), y: Number(player.y.toFixed(2)), z: Number(player.z.toFixed(2)) },
+            blocks: serializarMapaOficial()
+        };
+        if (dataStore.offline) {
+            await dataStore.saveWorld({ success:true, exists:true, ...payload, updated_at:new Date().toISOString() });
+            dataStore.export('world_main', { exists:true, ...payload });
+            setPauseStatus(`Mapa salvo localmente (${payload.blocks.length} blocos).`, 'success');
+            return;
+        }
+        const data = await dataStore.saveWorld(payload);
         setPauseStatus(`Mapa oficial salvo (${data.blocks.length} blocos).`, 'success');
     } catch (error) {
         setPauseStatus(error.message || 'Não foi possível salvar o mapa oficial.', 'error');
@@ -677,6 +710,12 @@ document.addEventListener('mousemove', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+    if (gameMode === 'test' && (e.code === 'Tab' || e.code === 'F2')) {
+        e.preventDefault(); editorBuildMode = !editorBuildMode; updateEditorHud(); return;
+    }
+    if (gameMode === 'test' && e.code === 'KeyF') { editorFlying = !editorFlying; updateEditorHud(); return; }
+    if (gameMode === 'test' && e.ctrlKey && e.code === 'KeyZ') { e.preventDefault(); undoEditor(); return; }
+    if (gameMode === 'test' && e.code === 'KeyQ' && targetBlock) { const b=getBlock(targetBlock.hit.x,targetBlock.hit.y,targetBlock.hit.z); if(b){ selectedBlock=equipCreativeAsset(b.type)||b.type; selecionarSlotHotbar(activeHotbarSlot); } return; }
     if (e.code === 'KeyE' && pauseMenu.classList.contains('hidden')) {
         toggleInventory(canvas);
         selecionarSlotHotbar(activeHotbarSlot);
@@ -773,30 +812,39 @@ function aplicarPincelEditor(cx, cy, cz, typeId) {
     const inicio = -Math.floor(brushSize / 2);
     const fim = inicio + brushSize - 1;
 
+    const changes=[];
     for (let dx = inicio; dx <= fim; dx++) {
         for (let dz = inicio; dz <= fim; dz++) {
-            setBlock(cx + dx, cy, cz + dz, typeId);
+            editorSetBlock(cx + dx, cy, cz + dz, typeId, changes);
         }
     }
+    pushHistory(changes);
 }
+
+function preencherCaixa(a,b,type) { const changes=[]; for(let x=Math.min(a.x,b.x);x<=Math.max(a.x,b.x);x++)for(let y=Math.min(a.y,b.y);y<=Math.max(a.y,b.y);y++)for(let z=Math.min(a.z,b.z);z<=Math.max(a.z,b.z);z++)editorSetBlock(x,y,z,type,changes); pushHistory(changes); }
 
 window.addEventListener('mousedown', (e) => {
     if (document.pointerLockElement !== canvas) return;
 
+    if (e.button === 1 && gameMode === 'test' && targetBlock) {
+        const block=getBlock(targetBlock.hit.x,targetBlock.hit.y,targetBlock.hit.z); if(block){selectedBlock=equipCreativeAsset(block.type)||block.type;selecionarSlotHotbar(activeHotbarSlot);} return;
+    }
     if (gameMode === 'test' && zoneEditor?.enabled && targetBlock) {
         zoneEditor.mark(targetBlock.hit, e.button === 2);
         return;
     }
 
+    if (gameMode === 'test' && fillTool && targetBlock && (e.button===0 || e.button===2)) { const point=e.button===0?targetBlock.hit:(targetBlock.prev||targetBlock.hit); if(!fillPointA){fillPointA=point;setPauseStatus('Posição 1 marcada. Clique direito para Posição 2.','success');}else{preencherCaixa(fillPointA,point,e.button===0?0:selectedBlock||0);fillPointA=null;setPauseStatus('Caixa preenchida. Ctrl+Z para desfazer.','success');} return; }
+
     if (e.button === 0) {
         isMouseDownLeft = true;
 
-        if (gameMode === 'test' && targetBlock) {
+        if (gameMode === 'test' && editorBuildMode && targetBlock) {
             aplicarPincelEditor(targetBlock.hit.x, targetBlock.hit.y, targetBlock.hit.z, 0);
             targetBlock = raycast();
         }
     } else if (e.button === 2 && selectedBlock && targetBlock && targetBlock.prev) {
-        if (gameMode === 'test') {
+        if (gameMode === 'test' && editorBuildMode) {
             aplicarPincelEditor(targetBlock.prev.x, targetBlock.prev.y, targetBlock.prev.z, selectedBlock);
             targetBlock = raycast();
         } else if (rulesEngine.canPlaceBlock({ x: targetBlock.prev.x, y: targetBlock.prev.y, z: targetBlock.prev.z, isEditor: false })) {
@@ -868,7 +916,7 @@ function loop(now) {
     }
 
     if (document.pointerLockElement === canvas) {
-        const isEditor = gameMode === 'test';
+        const isEditor = gameMode === 'test' && editorBuildMode;
         const movement = rulesEngine.getMovementConfig();
         GRAVITY = movement.world_gravity;
         const speed = (isEditor ? 11.0 : movement.player_walk_speed) * dt;
@@ -889,7 +937,7 @@ function loop(now) {
             moveZ = (moveZ / len) * speed;
         }
 
-        if (isEditor) {
+        if (isEditor && editorFlying) {
             player.x += moveX;
             player.z += moveZ;
             if (keys['Space']) player.y += speed;
@@ -930,7 +978,7 @@ function loop(now) {
     }
     targetBlock = newTarget;
 
-    if (gameMode === 'prod' && isMouseDownLeft && targetBlock) {
+    if ((gameMode === 'prod' || (gameMode === 'test' && !editorBuildMode)) && isMouseDownLeft && targetBlock) {
         const block = getBlock(targetBlock.hit.x, targetBlock.hit.y, targetBlock.hit.z);
         if (block && BLOCK_TYPES[block.type] && rulesEngine.canBreakBlock({ x:targetBlock.hit.x,y:targetBlock.hit.y,z:targetBlock.hit.z,block,isEditor:false })) {
             const hardness = BLOCK_TYPES[block.type].dureza;
@@ -938,7 +986,11 @@ function loop(now) {
             if (breakProgress >= 1) {
                 const info = BLOCK_TYPES[block.type];
                 spawnBreakParticles(targetBlock.hit.x, targetBlock.hit.y, targetBlock.hit.z, info.cor);
-                spawnDrop(targetBlock.hit.x, targetBlock.hit.y, targetBlock.hit.z, block.type, info.cor);
+                const dbId = BLOCK_TYPES[block.type]?.dbId;
+                for (const drop of rulesEngine.resolveBlockDrops(dbId)) {
+                    const gameId = Object.values(BLOCK_TYPES).find(asset => Number(asset.dbId) === Number(drop.asset_id))?.id;
+                    if (gameId) for(let i=0;i<drop.qtd;i++) spawnDrop(targetBlock.hit.x, targetBlock.hit.y, targetBlock.hit.z, gameId, BLOCK_TYPES[gameId].cor);
+                }
 
                 setBlock(targetBlock.hit.x, targetBlock.hit.y, targetBlock.hit.z, 0);
                 breakProgress = 0;
@@ -1138,6 +1190,7 @@ async function iniciarJogo() {
         gameMode = 'test';
         const oficial = await carregarMundoOficial(world, BLOCK_TYPES);
         const spawn = oficial.exists ? oficial.spawn : gerarMundoPlano(world, BLOCK_TYPES);
+        officialSpawn = spawn;
         editorHud.classList.remove('hidden');
         btnResetTest.classList.remove('hidden');
         hudCharName.textContent = activeLaunch.account?.username || 'Admin';
@@ -1146,6 +1199,7 @@ async function iniciarJogo() {
         pauseSubtitle.textContent = 'Modo Editor de Mapa';
 
         posicionarJogadorEmLocalSeguro(spawn);
+        updateEditorHud();
         zoneEditor = new ZoneEditorController({
             apiUrl: API_ZONES_URL,
             view: new ZoneOverlayView(document.getElementById('zone-overlay')),
@@ -1195,6 +1249,11 @@ async function iniciarJogo() {
     btnResetTest.addEventListener('click', recarregarMapaOficial);
     btnSaveOfficialMap.addEventListener('click', salvarMapaOficial);
     btnReloadOfficialMap.addEventListener('click', recarregarMapaOficial);
+    btnEditorMode.addEventListener('click', () => { editorBuildMode=!editorBuildMode; updateEditorHud(); });
+    btnFly.addEventListener('click', () => { editorFlying=!editorFlying; updateEditorHud(); });
+    btnFillTool.addEventListener('click', () => { fillTool=!fillTool; fillPointA=null; updateEditorHud(); setPauseStatus(fillTool?'Preencher Caixa: esquerdo define Posição 1, direito define Posição 2.':'Ferramenta 1x1 ativa.','success'); });
+    btnSetSpawn.addEventListener('click', () => { officialSpawn={x:Number(player.x.toFixed(2)),y:Number(player.y.toFixed(2)),z:Number(player.z.toFixed(2))}; setPauseStatus('Spawn global definido. Salve o mapa para publicar.','success'); });
+    btnCatalog.addEventListener('click', () => toggleInventory(canvas));
     btnZoneTool.addEventListener('click', () => {
         if (!zoneEditor) return;
         const active = zoneEditor.toggle();
@@ -1206,7 +1265,14 @@ async function iniciarJogo() {
         const nome = prompt('Nome da zona:', 'Área de Construção');
         if (!nome) return;
         const tipo = prompt('Tipo: safe, build, mine_portal, dungeon_entrance, pvp, npc_hub', 'build');
-        try { await zoneEditor.save({ nome, tipo, prioridade: 0, regras: {} }); setPauseStatus('Zona salva.', 'success'); }
+        try {
+            if (dataStore.offline) {
+                const zone={...zoneEditor.selection(),id:Math.max(0,...zoneEditor.zones.map(z=>Number(z.id)||0))+1,nome,tipo,prioridade:0,regras:{}};
+                zoneEditor.zones.push(zone); rulesEngine.zones=zoneEditor.zones; zoneEditor.draw();
+                await dataStore.saveZones(zoneEditor.zones); dataStore.export('zones',{zones:zoneEditor.zones});
+            } else await zoneEditor.save({ nome, tipo, prioridade: 0, regras: {} });
+            setPauseStatus('Zonas salvas.', 'success');
+        }
         catch (e) { setPauseStatus(e.message, 'error'); }
     });
 

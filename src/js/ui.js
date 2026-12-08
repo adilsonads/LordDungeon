@@ -151,6 +151,15 @@ function equipCreativeItem(id) {
     renderInventoryUI();
 }
 
+// Usado pelo conta-gotas do editor: equipa sem consumir nem persistir na mochila.
+export function equipCreativeAsset(id) {
+    if (!editorMode || !blockTypesRef[id]) return null;
+    creativeHotbar[activeHotbarSlot] = { id, count: Infinity, creative: true };
+    setActiveHotbarSlot(activeHotbarSlot);
+    renderInventoryUI();
+    return id;
+}
+
 function renderCreativeCatalog() {
     if (!creativeCatalogEl) return;
     const query = creativeCatalogEl.querySelector('input').value.trim().toLowerCase();

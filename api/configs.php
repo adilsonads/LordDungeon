@@ -1,4 +1,4 @@
 <?php
 declare(strict_types=1);session_start();header('Content-Type: application/json; charset=utf-8');
-require_once __DIR__.'/../app/Core/Database.php';require_once __DIR__.'/../app/Core/AuthGuard.php';require_once __DIR__.'/../app/Models/GameConfigModel.php';require_once __DIR__.'/../app/Controllers/ConfigController.php';
-(new LordDungeon\Controllers\ConfigController(LordDungeon\Core\Database::connection(),new LordDungeon\Models\GameConfigModel(LordDungeon\Core\Database::connection())))->handle();
+require_once __DIR__.'/../app/Core/Database.php';require_once __DIR__.'/../app/Core/AuthGuard.php';require_once __DIR__.'/../app/Core/JsonRepository.php';
+$repo=new LordDungeon\Core\JsonRepository(dirname(__DIR__).'/data/rules.json',['drops'=>[],'recipes'=>[],'monsters'=>[],'configs'=>[]]);$method=$_SERVER['REQUEST_METHOD']??'GET';$doc=$repo->read();if($method==='GET'){echo json_encode(['success'=>true,'configs'=>$doc['configs']??[]]);exit;}LordDungeon\Core\AuthGuard::requireAdmin(LordDungeon\Core\Database::connection());$data=json_decode(file_get_contents('php://input'),true)?:[];$doc['configs']=array_merge($doc['configs']??[],$data);$doc['configs']['config_version']=(int)($doc['configs']['config_version']??0)+1;$repo->write($doc);echo json_encode(['success'=>true,'config'=>$doc['configs']]);

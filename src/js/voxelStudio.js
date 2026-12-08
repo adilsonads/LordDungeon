@@ -121,9 +121,13 @@ async function loadTextureFaces(asset) {
             resolve();
         };
         image.onerror = () => resolve();
-        const imageUrl = new URL(path, root);
-        imageUrl.searchParams.set('t', String(Date.now()));
-        image.src = imageUrl.href;
+        if (/^data:image\//i.test(path) || /^https?:\/\//i.test(path)) {
+            image.src = path;
+        } else {
+            const imageUrl = new URL(path, root);
+            imageUrl.searchParams.set('t', String(Date.now()));
+            image.src = imageUrl.href;
+        }
     })));
     renderTextureEditor();
 }
@@ -624,7 +628,7 @@ async function loadSavedAssetsList() {
             <div class="saved-item">
                 <div class="saved-item-info" data-load-id="${a.id}">
                     <strong>#${a.id} • ${a.nome}</strong>
-                    <small>${a.categoria.toUpperCase()} • ${a.voxels.length} voxels</small>
+                    <small>${a.categoria.toUpperCase()} • ${(Array.isArray(a.voxels) ? a.voxels.length : 0)} voxels</small>
                 </div>
                 <button type="button" class="btn-del-asset" data-del-id="${a.id}" title="Excluir">🗑</button>
             </div>
@@ -639,7 +643,11 @@ async function loadSavedAssetsList() {
                 document.getElementById('asset-category').value = found.categoria;
                 document.getElementById('asset-hardness').value = found.dureza;
                 voxels.clear();
-                for (const v of found.voxels) setVoxel(v.x, v.y, v.z, v.cor);
+                for (const v of (Array.isArray(found.voxels) ? found.voxels : [])) {
+                    if (Number.isInteger(Number(v?.x)) && Number.isInteger(Number(v?.y)) && Number.isInteger(Number(v?.z)) && Array.isArray(v?.cor)) {
+                        setVoxel(Number(v.x), Number(v.y), Number(v.z), v.cor);
+                    }
+                }
                 if (['bloco', 'minerio'].includes(found.categoria)) {
                     await loadTextureFaces(found);
                 }

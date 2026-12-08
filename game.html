@@ -28,12 +28,14 @@
 
     <!-- Aviso flutuante exclusivo do Modo Editor -->
     <div id="editor-hud" class="hidden">
-        <b>MODO EDITOR</b> | <b>Espaço/Shift</b>: Voar | <b>B</b>: Pincel (<span id="brushSize">1x1</span>)
+        <b>MODO EDITOR</b> | <span id="editor-mode-label">EDITAR MUNDO</span> | <b>F</b>: Voo | <b>Tab/F2</b>: Alternar
         <div class="editor-map-actions">
             <button type="button" id="btn-save-official-map">💾 Salvar Mapa Oficial</button>
             <button type="button" id="btn-reload-official-map">🔄 Recarregar Mapa Oficial</button>
+            <button type="button" id="btn-editor-mode">Modo Editor: ON</button>
+            <button type="button" id="btn-fly">Voo: ON</button>
         </div>
-        <div class="editor-map-actions"><button type="button" id="btn-zone-tool">▦ Modo Zonas</button><button type="button" id="btn-zone-save">Salvar Seleção</button></div>
+        <div class="editor-map-actions"><button type="button" id="btn-zone-tool">▦ Modo Zonas</button><button type="button" id="btn-zone-save">Salvar Zonas</button><button type="button" id="btn-fill-tool">▣ Preencher Caixa</button><button type="button" id="btn-set-spawn">⌖ Definir Spawn Aqui</button><button type="button" id="btn-catalog">Catálogo (E)</button></div>
         <div id="zone-overlay"></div>
         <div id="editor-map-status" aria-live="polite"></div>
     </div>
@@ -122,6 +124,6 @@
         </div>
     </div>
 
-    <script type="module" src="src/js/script.js?v=16"></script>
+    <script type="module" src="src/js/script.js?v=22"></script>
 </body>
 </html>
