@@ -7,7 +7,7 @@ Jogo de tiro em primeira pessoa (FPS) 3D desenvolvido com **HTML5, CSS3, JavaScr
 ## 1. Estrutura do Projeto
 
 ```text
-fps_ads/
+LordDungeon/
 ├── index.html              # Lobby Principal (Seleção de modo, arsenal e estatísticas)
 ├── editor.html             # Estúdio de Dados (Editor visual de weapons.json e enemies.json)
 ├── game.html               # Arena 3D WebGL (Gameplay, HUD e configurações de partida)
@@ -25,10 +25,9 @@ fps_ads/
         ├── audio.js        # Sintetizador de áudio procedural via Web Audio API
         ├── dataLoader.js   # Camada de persistência (Fetch JSON + LocalStorage + Fallback)
         ├── world.js        # Geometria da arena, Object Pooling e física AABB
-        ├── entities.js     # Dados de entidades/hitboxes/renderização 3D de inimigos
         ├── bot.js          # IA Multi-Bot (Esquadrão, flanqueamento e navegação)
         ├── game.js         # Loop principal (120Hz), controles FPS, balística e HUD
-        └── lobby.js        # Lógica de interface do Lobby Principal
+        └── lobby.js        # Controlador do Estúdio de Dados (editor.html)
 ```
 
 ---
@@ -51,8 +50,15 @@ A comunicação entre o **Lobby**, o **Estúdio de Dados (Editor)** e a **Arena*
 3. **Chaves do `localStorage`:**
    * `arena_tatica_weapons` — Array JSON com o catálogo de armas.
    * `arena_tatica_enemies` — Array JSON com o catálogo de inimigos.
-   * `arena_tatica_equipped_weapon` — `id` da arma equipada no Lobby.
+   * `arena_tatica_equipped_primary` — `id` da arma primária equipada no Lobby (Slot 1).
+   * `arena_tatica_equipped_secondary` — `id` da arma secundária equipada no Lobby (Slot 2).
+   * `arena_tatica_equipped_weapon` — Alias legado para o `id` da arma primária equipada.
    * `arena_tatica_mode` — Modo de jogo ativo (`"duel"` ou `"horde"`).
+   * `arena_tatica_settings` — Preferências persistentes da Arena (sensibilidade, tamanho e cor da mira, dificuldade, quantidade de bots e layout/blocos do mapa).
+
+### 3.1. Estúdio de Dados (`editor.html` & `src/js/lobby.js`)
+* Edita todos os atributos balísticos e visuais de armas (`category`, `spreadPerShot`, `maxSpread`, `recoilPitch`, cores `primary`/`accent`/`sight`) e inimigos (`scoreReward`, `colors.main`/`visor`, escala e IA).
+* Valida `id` e `name` obrigatórios e impede o salvamento de `id` duplicado dentro da mesma aba antes de persistir no `localStorage`.
 
 ---
 
@@ -64,6 +70,7 @@ A comunicação entre o **Lobby**, o **Estúdio de Dados (Editor)** e a **Arena*
 | :--- | :--- | :--- |
 | `id` | `string` | Identificador único da arma (ex.: `"mk18_rifle"`). |
 | `name` | `string` | Nome exibido no Lobby, Editor e HUD. |
+| `category` | `"primary" \| "secondary"` | Define em qual slot do loadout a arma aparece (`1` Primária ou `2` Secundária). |
 | `role` | `string` | Subtítulo descritivo ou calibre (ex.: `"Assalto Automático • Calibre 5.56mm"`). |
 | `fireMode` | `"auto" \| "semi"` | `"auto"` dispara continuamente ao segurar; `"semi"` exige um clique por tiro. |
 | `pellets` | `number` | Quantidade de projéteis disparados por acionamento (ex.: `8` para escopeta). |
@@ -111,15 +118,16 @@ A comunicação entre o **Lobby**, o **Estúdio de Dados (Editor)** e a **Arena*
 ### 5.2. Física, Colisão e Object Pooling (`world.js` & `game.js`)
 * **Fixed Timestep (`120 Hz`):** A simulação física roda em passo fixo (`FIXED_DT = 1/120`), mantendo consistência em aceleração, atrito, gravidade (`-22.0 m/s²`), *coyote time* (`0.10s`) e *jump buffering* (`0.12s`).
 * **Colisão AABB:** Resolvida independentemente por eixo (**Y → X → Z**) contra os volumes da arena (`44m x 44m`), garantindo deslizamento suave nas paredes.
-* **Object Pooling:** Decals de impacto (`64`), partículas (`120`) e traçadores (`24`) são pré-alocados em buffers circulares para evitar alocações de memória e pausas de *Garbage Collector* durante o combate.
+* **Object Pooling:** Decals de impacto (`64`), partículas (`120`) e traçadores (`24`) são pré-alocados em buffers circulares para evitar alocações de memória e pausas de *Garbage Collector* durante o combate. Cada traçador armazena sua própria cor (`color`), diferenciando os tiros da arma do jogador (`weapon.colorSight`) dos disparos dos bots (`b.mainColor`).
 
-### 5.3. Inteligência Artificial Multi-Bot (`bot.js` & `entities.js`)
+### 5.3. Inteligência Artificial Multi-Bot (`bot.js`)
 Cada bot opera em uma Máquina de Estados Finitos (**FSM**) composta por quatro estados:
 * **`PATROL`:** Patrulha entre pontos estratégicos (`PATROL_WAYPOINTS`) com varredura angular contínua.
 * **`ENGAGE`:** Ativado ao detectar o jogador dentro do campo de visão (`fovCos`) e com linha de visão livre (`hasLineOfSight`). Unidades `ranged_tactical` executam *strafe* lateral e controle de distância; unidades `melee_rush` avançam diretamente para o ataque corpo a corpo.
 * **`SEARCH`:** Ao perder contato visual ou detectar ruídos de disparo/corrida (`alertAllBotsNoise`), calcula pontos de flanqueamento ao redor de obstáculos (`planFlankAroundCover`) e alerta aliados próximos (`alertSquadCombat`).
 * **`RETREAT`:** Unidades táticas com `HP <= 35` recuam para a cobertura alta mais próxima fora da linha de visão do jogador (`findTacticalCover`).
 * **Navegação Local:** Utiliza três sensores de proximidade (*whiskers* frontal, esquerdo e direito) combinados com forças de separação entre aliados para contornar obstáculos sem travar.
+* **Balística Real (`fireBotWeapon`):** Disparos de bots `ranged_tactical` usam raycast AABB real contra `mapBoxes` e contra as hitboxes dinâmicas de tronco (`74%` da altura) e cabeça (`26%`) do jogador — respeitando agachamento e coberturas parciais (mirando na cabeça exposta quando o tronco está protegido por cobertura baixa). Tiros bloqueados por obstáculos geram decals e faíscas (`spawnImpact`) na cobertura.
 
 ### 5.4. Áudio Procedural (`audio.js`)
 * **Zero Assets Externos:** Todos os efeitos sonoros são sintetizados em tempo real via **Web Audio API** utilizando *buffers* de ruído branco filtrado (passa-baixa) e osciladores (`sine`, `triangle`, `square`) para disparos, *hitmarkers* diferenciados (corpo vs. *headshot*), cliques de munição vazia e recarga.
@@ -134,13 +142,18 @@ Cada bot opera em uma Máquina de Estados Finitos (**FSM**) composta por quatro 
 | `ESPAÇO` | Pular |
 | `SHIFT` / `CTRL` | Agachar (movimentação silenciosa, sem emitir ruído aos bots) |
 | `Clique Esquerdo` | Disparar arma equipada |
+| `1` / `2` / `Q` / `Scroll` | Alternar entre arma Primária (Slot 1) e Secundária (Slot 2) |
 | `R` | Recarregar |
 | `ESC` | Pausar / Abrir menu de configurações |
 
 ---
 
-## 7. Roadmap Técnico Sugerido
-* [ ] Sincronizar estatísticas de combate (abates, taxa de *headshot*, K/D e créditos) entre `game.js` e o Lobby (`index.html`).
-* [ ] Ativar o seletor do **Modo Horda** diretamente no card principal do Lobby (`index.html`).
-* [ ] Implementar troca rápida entre arma primária e secundária (`1` / `2` ou scroll do mouse) na Arena.
-* [ ] Adicionar barra de vida flutuante ou indicador de onda/chefes no HUD durante o Modo Horda.
+## 7. Roadmap Técnico
+* [x] Ativar o seletor do **Modo Horda** diretamente no card principal do Lobby (`index.html`).
+* [x] Implementar troca rápida entre arma primária e secundária (`1` / `2` / `Q` / scroll do mouse) na Arena.
+* [x] Implementar balística real com raycast AABB e cor independente de traçadores para disparos dos bots (`bot.js`, `world.js`).
+* [x] Persistir preferências da Arena (mira, sensibilidade, bots e mapa customizado) em `localStorage` (`game.js`).
+* [x] Completar campos do Estúdio de Dados (`spreadPerShot`, `maxSpread`, `recoilPitch`, `colors`, `scoreReward`) e validação de `id` duplicado (`lobby.js`).
+* [ ] Sincronizar estatísticas de combate (abates, taxa de *headshot*, K/D, recorde de horda e créditos) entre `game.js` e o Lobby (`index.html`).
+* [ ] Adicionar barra de vida flutuante / indicador de chefes no HUD durante o combate e Modo Horda.
+* [ ] Diferenciar modelos 3D por arma no *viewmodel* e adicionar mira/zoom (ADS).

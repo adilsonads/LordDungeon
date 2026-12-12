@@ -362,31 +362,153 @@ function syncModeFromGameData() {
 }
 
 // ============================================================================
-// Listeners de Interface (Mira, Sensibilidade e Configuracoes de Partida)
+// Persistencia e Listeners de Interface (Mira, Sensibilidade e Partida)
 // ============================================================================
+
+/** @const {string} Chave de persistencia das configuracoes da Arena no localStorage. */
+const ARENA_SETTINGS_KEY = 'arena_tatica_settings';
+
+/**
+ * Atualiza visualmente o tamanho dos segmentos da mira central.
+ * @param {number} size - Tamanho em pixels (4 a 20).
+ */
+function applyCrosshairSize(size) {
+    if (chSizeValEl) chSizeValEl.textContent = size + 'px';
+    if (chTop) {
+        chTop.style.height = size + 'px';
+        chTop.style.top = (-size - 4) + 'px';
+    }
+    if (chBottom) chBottom.style.height = size + 'px';
+    if (chLeft) {
+        chLeft.style.width = size + 'px';
+        chLeft.style.left = (-size - 4) + 'px';
+    }
+    if (chRight) chRight.style.width = size + 'px';
+}
+
+/**
+ * Atualiza a cor da mira central e sincroniza o botao ativo.
+ * @param {string} color - Cor CSS hexadecimal.
+ */
+function applyCrosshairColor(color) {
+    chLines.forEach((line) => { line.style.backgroundColor = color; });
+    colorButtons.forEach((b) => {
+        b.classList.toggle('active', b.dataset.color === color);
+    });
+}
+
+/**
+ * Salva as preferencias atuais da Arena (mira, sensibilidade, bots e mapa) no `localStorage`.
+ */
+function saveArenaPreferences() {
+    const activeColorBtn = document.querySelector('.color-btn.active');
+    const prefs = {
+        sensitivity: sensSlider ? parseFloat(sensSlider.value) : Number((player.sensitivity * 1000).toFixed(1)),
+        crosshairSize: chSizeSlider ? parseInt(chSizeSlider.value, 10) : 8,
+        crosshairColor: activeColorBtn ? activeColorBtn.dataset.color : '#ff1e1e',
+        difficulty: (typeof botConfig !== 'undefined' && botConfig.difficulty) ? botConfig.difficulty : 'medium',
+        botCount: (typeof botConfig !== 'undefined' && Number.isFinite(botConfig.count)) ? botConfig.count : 1,
+        mapMode: (typeof mapConfig !== 'undefined' && mapConfig.mode) ? mapConfig.mode : 'default',
+        smallBlocks: (typeof mapConfig !== 'undefined' && Number.isFinite(mapConfig.smallBlocks)) ? mapConfig.smallBlocks : 6,
+        largeBlocks: (typeof mapConfig !== 'undefined' && Number.isFinite(mapConfig.largeBlocks)) ? mapConfig.largeBlocks : 7
+    };
+    try {
+        localStorage.setItem(ARENA_SETTINGS_KEY, JSON.stringify(prefs));
+    } catch (e) {
+        // Ignora falhas de quota/privacidade do navegador
+    }
+}
+
+/**
+ * Restaura as preferencias salvas no `localStorage` e sincroniza estado e controles da UI.
+ */
+function loadArenaPreferences() {
+    let prefs = null;
+    try {
+        const raw = localStorage.getItem(ARENA_SETTINGS_KEY);
+        if (raw) prefs = JSON.parse(raw);
+    } catch (e) {
+        prefs = null;
+    }
+    if (!prefs || typeof prefs !== 'object') return;
+
+    const sens = Number(prefs.sensitivity);
+    if (Number.isFinite(sens)) {
+        const clampedSens = Math.max(0.5, Math.min(6.0, sens));
+        player.sensitivity = clampedSens * 0.001;
+        if (sensSlider) sensSlider.value = clampedSens.toFixed(1);
+        if (sensValEl) sensValEl.textContent = clampedSens.toFixed(1);
+    }
+
+    const chSize = parseInt(prefs.crosshairSize, 10);
+    if (Number.isFinite(chSize)) {
+        const clampedSize = Math.max(4, Math.min(20, chSize));
+        if (chSizeSlider) chSizeSlider.value = clampedSize;
+        applyCrosshairSize(clampedSize);
+    }
+
+    if (typeof prefs.crosshairColor === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(prefs.crosshairColor)) {
+        applyCrosshairColor(prefs.crosshairColor);
+    }
+
+    if (typeof botConfig !== 'undefined') {
+        if (prefs.difficulty === 'easy' || prefs.difficulty === 'medium' || prefs.difficulty === 'pro') {
+            botConfig.difficulty = prefs.difficulty;
+            diffButtons.forEach((b) => b.classList.toggle('active', b.dataset.diff === prefs.difficulty));
+        }
+        const count = parseInt(prefs.botCount, 10);
+        if (Number.isFinite(count)) {
+            const clampedCount = Math.max(1, Math.min(5, count));
+            botConfig.count = clampedCount;
+            if (botCountSlider) botCountSlider.value = clampedCount;
+            if (botCountValEl) botCountValEl.textContent = clampedCount;
+        }
+    }
+
+    if (typeof mapConfig !== 'undefined') {
+        const mode = prefs.mapMode === 'custom' ? 'custom' : 'default';
+        mapConfig.mode = mode;
+        mapModeButtons.forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+        if (customMapControls) {
+            customMapControls.classList.toggle('disabled-area', mode !== 'custom');
+        }
+
+        const small = parseInt(prefs.smallBlocks, 10);
+        if (Number.isFinite(small)) {
+            const clampedSmall = Math.max(0, Math.min(14, small));
+            mapConfig.smallBlocks = clampedSmall;
+            if (smallBlocksSlider) smallBlocksSlider.value = clampedSmall;
+            if (smallBlocksValEl) smallBlocksValEl.textContent = clampedSmall;
+        }
+
+        const large = parseInt(prefs.largeBlocks, 10);
+        if (Number.isFinite(large)) {
+            const clampedLarge = Math.max(0, Math.min(12, large));
+            mapConfig.largeBlocks = clampedLarge;
+            if (largeBlocksSlider) largeBlocksSlider.value = clampedLarge;
+            if (largeBlocksValEl) largeBlocksValEl.textContent = clampedLarge;
+        }
+
+        if (typeof buildArenaMap === 'function') {
+            buildArenaMap();
+        }
+    }
+}
 
 if (sensSlider) {
     sensSlider.addEventListener('input', () => {
         const val = parseFloat(sensSlider.value);
         if (sensValEl) sensValEl.textContent = val.toFixed(1);
         player.sensitivity = val * 0.001;
+        saveArenaPreferences();
     });
 }
 
 if (chSizeSlider) {
     chSizeSlider.addEventListener('input', () => {
         const size = parseInt(chSizeSlider.value, 10);
-        if (chSizeValEl) chSizeValEl.textContent = size + 'px';
-        if (chTop) {
-            chTop.style.height = size + 'px';
-            chTop.style.top = (-size - 4) + 'px';
-        }
-        if (chBottom) chBottom.style.height = size + 'px';
-        if (chLeft) {
-            chLeft.style.width = size + 'px';
-            chLeft.style.left = (-size - 4) + 'px';
-        }
-        if (chRight) chRight.style.width = size + 'px';
+        applyCrosshairSize(size);
+        saveArenaPreferences();
     });
 }
 
@@ -397,15 +519,14 @@ diffButtons.forEach((btn) => {
         if (typeof botConfig !== 'undefined') {
             botConfig.difficulty = btn.dataset.diff;
         }
+        saveArenaPreferences();
     });
 });
 
 colorButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
-        colorButtons.forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        const col = btn.dataset.color;
-        chLines.forEach((line) => { line.style.backgroundColor = col; });
+        applyCrosshairColor(btn.dataset.color);
+        saveArenaPreferences();
     });
 });
 
@@ -434,6 +555,7 @@ mapModeButtons.forEach((btn) => {
         if (customMapControls) {
             customMapControls.classList.toggle('disabled-area', mode !== 'custom');
         }
+        saveArenaPreferences();
     });
 });
 
@@ -442,6 +564,7 @@ if (smallBlocksSlider) {
         const val = parseInt(smallBlocksSlider.value, 10);
         if (smallBlocksValEl) smallBlocksValEl.textContent = val;
         if (typeof mapConfig !== 'undefined') mapConfig.smallBlocks = val;
+        saveArenaPreferences();
     });
 }
 
@@ -450,6 +573,7 @@ if (largeBlocksSlider) {
         const val = parseInt(largeBlocksSlider.value, 10);
         if (largeBlocksValEl) largeBlocksValEl.textContent = val;
         if (typeof mapConfig !== 'undefined') mapConfig.largeBlocks = val;
+        saveArenaPreferences();
     });
 }
 
@@ -458,11 +582,13 @@ if (botCountSlider) {
         const val = parseInt(botCountSlider.value, 10);
         if (botCountValEl) botCountValEl.textContent = val;
         if (typeof botConfig !== 'undefined') botConfig.count = val;
+        saveArenaPreferences();
     });
 }
 
 if (applySettingsBtn) {
     applySettingsBtn.addEventListener('click', () => {
+        saveArenaPreferences();
         if (typeof buildArenaMap === 'function') buildArenaMap();
         match.wave = 1;
         resetRound();
@@ -1221,6 +1347,8 @@ function gameLoop(now) {
     renderWeapon();
     requestAnimationFrame(gameLoop);
 }
+
+loadArenaPreferences();
 
 if (typeof GameData !== 'undefined' && typeof GameData.whenReady === 'function') {
     GameData.whenReady(() => {
