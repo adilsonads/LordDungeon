@@ -1,8 +1,0 @@
-<?php
-declare(strict_types=1);session_start();header('Content-Type: application/json; charset=utf-8');
-require_once __DIR__.'/../app/Core/Database.php';require_once __DIR__.'/../app/Core/AuthGuard.php';require_once __DIR__.'/../app/Core/JsonRepository.php';
-function reply(int $code,array $data):never{http_response_code($code);echo json_encode($data,JSON_UNESCAPED_UNICODE);exit;}
-$repo=new LordDungeon\Core\JsonRepository(dirname(__DIR__).'/data/world_main.json',['exists'=>false,'slug'=>'main','spawn'=>['x'=>.5,'y'=>3,'z'=>.5],'blocks'=>[]]);$method=$_SERVER['REQUEST_METHOD']??'GET';
-if($method==='GET')reply(200,['success'=>true,...$repo->read()]);if($method!=='POST')reply(405,['success'=>false,'message'=>'Método não suportado.']);
-LordDungeon\Core\AuthGuard::requireAdmin(LordDungeon\Core\Database::connection());$data=json_decode(file_get_contents('php://input'),true);if(!is_array($data)||($data['slug']??'')!=='main'||!is_array($data['blocks']??null))reply(422,['success'=>false,'message'=>'Mapa inválido.']);if(count($data['blocks'])>150000)reply(422,['success'=>false,'message'=>'Mapa muito grande.']);
-$spawn=$data['spawn']??[];foreach(['x','y','z']as$axis)if(!is_numeric($spawn[$axis]??null))reply(422,['success'=>false,'message'=>'Spawn inválido.']);$map=['exists'=>true,'slug'=>'main','nome'=>mb_substr(trim((string)($data['nome']??'Mapa Principal')),0,100),'spawn'=>['x'=>(float)$spawn['x'],'y'=>(float)$spawn['y'],'z'=>(float)$spawn['z']],'blocks'=>$data['blocks'],'updated_at'=>gmdate('c')];$repo->write($map);reply(200,['success'=>true,...$map,'message'=>'Mapa oficial salvo em JSON.']);

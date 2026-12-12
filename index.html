@@ -1,67 +1,359 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mini Craft RPG - Login</title>
-    <link rel="stylesheet" href="src/css/login.css">
+    <title>ARENA TÁTICA // Lobby Principal</title>
+    <link rel="stylesheet" href="src/css/lobby.css">
 </head>
-<body>
-    <main id="login-screen" class="mc-auth-container">
-        <div class="mc-window mc-auth-box">
-            <h1 class="mc-title">MINI CRAFT RPG</h1>
-            <p class="mc-subtitle">Acesse sua conta ou inicie uma sessão local</p>
 
-            <!-- Abas de Alternância: Entrar / Criar Conta -->
-            <div class="mc-auth-tabs" role="tablist">
-                <button type="button" id="tab-login" class="mc-tab active" data-target="form-login">Entrar</button>
-                <button type="button" id="tab-register" class="mc-tab" data-target="form-register">Criar Conta</button>
+<body>
+    <div class="bg-grid"></div>
+    <div class="bg-vignette"></div>
+
+    <div class="lobby-container">
+        <header class="top-nav">
+            <div class="brand">
+                <div class="brand-mark"></div>
+                <div>
+                    <span class="brand-title">ARENA TÁTICA</span>
+                    <span class="brand-version">BUILD 0.4 // ENGINE WEBGL</span>
+                </div>
             </div>
 
-            <!-- Formulário de Login -->
-            <form id="form-login" class="mc-auth-form" autocomplete="off">
-                <div class="mc-field">
-                    <label for="login-username" class="mc-label">Usuário</label>
-                    <input type="text" id="login-username" class="mc-input" placeholder="Seu nick de aventureiro" required minlength="3" maxlength="20">
+            <div class="player-badge">
+                <div class="rank-icon">★</div>
+                <div class="player-info">
+                    <span class="player-name">OPERADOR_01</span>
+                    <span class="player-rank">PATENTE: VETERANO IV • NÍVEL 28</span>
                 </div>
-
-                <div class="mc-field">
-                    <label for="login-password" class="mc-label">Senha</label>
-                    <input type="password" id="login-password" class="mc-input" placeholder="••••••••" required minlength="4">
+                <div class="currency-box" title="Créditos para Arsenal">
+                    <span class="currency-symbol">CR</span>
+                    <span id="stat-credits">14.850</span>
                 </div>
+            </div>
+        </header>
 
-                <button type="submit" id="btn-submit-login" class="mc-btn">▶ Entrar no Lobby</button>
-            </form>
+        <main class="lobby-main">
+            <section class="nav-column">
+                <div class="menu-card">
+                    <div>
+                        <span class="card-tag">OPERAÇÕES</span>
+                        <h1 class="hero-title">PRONTO PARA O COMBATE</h1>
+                        <p class="hero-desc">Escolha o modo de simulação ou personalize seu arsenal e inimigos antes de
+                            entrar na arena.</p>
 
-            <!-- Formulário de Registro -->
-            <form id="form-register" class="mc-auth-form hidden" autocomplete="off">
-                <div class="mc-field">
-                    <label for="reg-username" class="mc-label">Novo Usuário</label>
-                    <input type="text" id="reg-username" class="mc-input" placeholder="Escolha um nick único" required minlength="3" maxlength="20">
+                        <div class="mode-selector">
+                            <button class="mode-option active" data-mode="duel">
+                                <div class="mode-header">
+                                    <span class="mode-name">DUELO TÁTICO (BOTS)</span>
+                                    <span class="mode-badge">ATIVO</span>
+                                </div>
+                                <span class="mode-sub">Combate contra IA tática com cobertura e flanqueamento</span>
+                            </button>
+
+                            <button class="mode-option" data-mode="horde">
+                                <div class="mode-header">
+                                    <span class="mode-name">MODO HORDA // ZUMBIS</span>
+                                    <span class="mode-badge soon">NOVO</span>
+                                </div>
+                                <span class="mode-sub">Sobreviva a ondas crescentes de monstros e chefes</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="primary-actions">
+                        <a href="game.html" class="btn-play" id="btn-start-game">
+                            <span>JOGAR AGORA</span>
+                            <span class="arrow">→</span>
+                        </a>
+
+                        <div class="secondary-row">
+                            <button class="btn-secondary" id="btn-open-arsenal">ARSENAL</button>
+                            <a href="editor.html" class="btn-secondary" title="Abrir Estúdio de Dados JSON">EDITOR
+                                JSON</a>
+                        </div>
+                    </div>
                 </div>
+            </section>
 
-                <div class="mc-field">
-                    <label for="reg-password" class="mc-label">Senha</label>
-                    <input type="password" id="reg-password" class="mc-input" placeholder="Mínimo 4 caracteres" required minlength="4">
+            <section class="showcase-column">
+                <div class="showcase-stage">
+                    <div class="target-reticle"></div>
+                    <div class="weapon-preview-card">
+                        <div>
+                            <span class="equipped-tag">ARMAMENTO PRINCIPAL EQUIPADO (SLOT 1)</span>
+                            <h2 id="equipped-weapon-name">RIFLE TÁTICO MK-18</h2>
+                            <p id="equipped-weapon-role">Assalto Automático • Calibre 5.56mm</p>
+                        </div>
+
+                        <div class="weapon-silhouette">
+                            <div class="w-stock"></div>
+                            <div class="w-body"></div>
+                            <div class="w-scope"></div>
+                            <div class="w-mag"></div>
+                            <div class="w-barrel"></div>
+                            <div class="w-laser"></div>
+                        </div>
+
+                        <div class="weapon-bars">
+                            <div class="w-stat">
+                                <span>DANO</span>
+                                <div class="bar-track">
+                                    <div class="bar-fill" style="width: 72%;"></div>
+                                </div>
+                            </div>
+                            <div class="w-stat">
+                                <span>CADÊNCIA</span>
+                                <div class="bar-track">
+                                    <div class="bar-fill" style="width: 84%;"></div>
+                                </div>
+                            </div>
+                            <div class="w-stat">
+                                <span>PRECISÃO</span>
+                                <div class="bar-track">
+                                    <div class="bar-fill" style="width: 78%;"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div
+                            style="margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                            <div>
+                                <span class="equipped-tag"
+                                    style="display:block; font-size: 10px; opacity: 0.75;">ARMAMENTO SECUNDÁRIO EQUIPADO
+                                    (SLOT 2)</span>
+                                <strong id="equipped-secondary-name"
+                                    style="font-size: 14px; letter-spacing: 0.5px;">PISTOLA VIPER 9MM</strong>
+                                <span id="equipped-secondary-role"
+                                    style="display:block; font-size: 11px; opacity: 0.7;">Secundária Tática •
+                                    Semiautomática</span>
+                            </div>
+                            <button type="button" class="btn-secondary" id="btn-quick-arsenal"
+                                style="padding: 6px 12px; font-size: 11px;">ALTERAR</button>
+                        </div>
+                    </div>
                 </div>
+            </section>
 
-                <div class="mc-field">
-                    <label for="reg-password-confirm" class="mc-label">Confirmar Senha</label>
-                    <input type="password" id="reg-password-confirm" class="mc-input" placeholder="Repita a senha" required minlength="4">
+            <section class="stats-column">
+                <div class="stats-card">
+                    <span class="card-tag">REGISTRO DE COMBATE</span>
+
+                    <div class="kpi-grid">
+                        <div class="kpi-box">
+                            <span class="kpi-value" id="stat-kills">1.284</span>
+                            <span class="kpi-label">INIMIGOS ABATIDOS</span>
+                        </div>
+                        <div class="kpi-box">
+                            <span class="kpi-value accent" id="stat-hs">42.6%</span>
+                            <span class="kpi-label">TAXA DE HEADSHOT</span>
+                        </div>
+                        <div class="kpi-box">
+                            <span class="kpi-value" id="stat-kd">2.45</span>
+                            <span class="kpi-label">RAZÃO K/D</span>
+                        </div>
+                        <div class="kpi-box">
+                            <span class="kpi-value" id="stat-waves">14</span>
+                            <span class="kpi-label">RECORDE HORDA</span>
+                        </div>
+                    </div>
+
+                    <div class="divider"></div>
+
+                    <span class="card-tag">AMEAÇAS CATALOGADAS (BESTIÁRIO)</span>
+                    <div class="enemy-list" id="lobby-enemy-list">
+                        <div class="enemy-item">
+                            <div class="enemy-dot red"></div>
+                            <div class="enemy-meta">
+                                <strong>Soldado Tático</strong>
+                                <span>100 HP • Rifle / Flanqueador</span>
+                            </div>
+                            <span class="enemy-kills">942 abates</span>
+                        </div>
+                    </div>
                 </div>
+            </section>
+        </main>
+    </div>
 
-                <button type="submit" id="btn-submit-register" class="mc-btn editor">✔ Criar Conta e Entrar</button>
-            </form>
+    <div id="arsenal-modal" class="modal-backdrop hidden">
+        <div class="modal-panel" style="max-width: 820px; width: 92%; max-height: 88vh; overflow-y: auto;">
+            <div class="modal-header">
+                <h2>ARSENAL DO OPERADOR</h2>
+                <button id="btn-close-arsenal" class="close-btn">✕</button>
+            </div>
+            <p class="modal-sub">Equipe uma arma <strong>Primária (Tecla 1)</strong> e uma <strong>Secundária (Tecla
+                    2)</strong> sincronizadas com <code>weapons.json</code>.</p>
 
-            <div class="mc-divider"><span>ou</span></div>
+            <div style="margin-top: 14px;">
+                <span class="card-tag" style="display:block; margin-bottom: 8px;">ARMAMENTO PRIMÁRIO (SLOT 1)</span>
+                <div class="weapon-grid" id="arsenal-primary-grid"></div>
+            </div>
 
-            <!-- Acesso Rápido Offline (Single-player sem senha) -->
-            <button type="button" id="btn-offline-play" class="mc-btn secondary">⚡ Jogar Offline (Convidado)</button>
-
-            <p id="auth-status" class="mc-status" aria-live="polite"></p>
+            <div style="margin-top: 18px;">
+                <span class="card-tag" style="display:block; margin-bottom: 8px;">ARMAMENTO SECUNDÁRIO (SLOT 2)</span>
+                <div class="weapon-grid" id="arsenal-secondary-grid"></div>
+            </div>
         </div>
-    </main>
+    </div>
 
-    <script type="module" src="src/js/auth.js?v=2"></script>
+        <script src="src/js/dataLoader.js"></script>
+    <script>
+        const modeButtons = document.querySelectorAll('.mode-option');
+        const arsenalModal = document.getElementById('arsenal-modal');
+        const openArsenalBtn = document.getElementById('btn-open-arsenal');
+        const quickArsenalBtn = document.getElementById('btn-quick-arsenal');
+        const closeArsenalBtn = document.getElementById('btn-close-arsenal');
+
+        const wNameEl = document.getElementById('equipped-weapon-name');
+        const wRoleEl = document.getElementById('equipped-weapon-role');
+        const wSecNameEl = document.getElementById('equipped-secondary-name');
+        const wSecRoleEl = document.getElementById('equipped-secondary-role');
+        const barFills = document.querySelectorAll('.bar-fill');
+
+        const primaryGridEl = document.getElementById('arsenal-primary-grid');
+        const secondaryGridEl = document.getElementById('arsenal-secondary-grid');
+        const enemyListEl = document.getElementById('lobby-enemy-list');
+
+        openArsenalBtn.addEventListener('click', () => arsenalModal.classList.remove('hidden'));
+        if (quickArsenalBtn) {
+            quickArsenalBtn.addEventListener('click', () => arsenalModal.classList.remove('hidden'));
+        }
+        closeArsenalBtn.addEventListener('click', () => arsenalModal.classList.add('hidden'));
+
+        function syncModeUI() {
+            const activeMode = GameData.gameMode === 'horde' ? 'horde' : 'duel';
+            modeButtons.forEach((btn) => {
+                const isMatch = btn.dataset.mode === activeMode;
+                btn.classList.toggle('active', isMatch);
+            });
+        }
+
+        modeButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const chosen = btn.dataset.mode === 'horde' ? 'horde' : 'duel';
+                GameData.setGameMode(chosen);
+                syncModeUI();
+            });
+        });
+
+        function updateShowcaseUI() {
+            const primary = GameData.getEquippedPrimary();
+            const secondary = GameData.getEquippedSecondary();
+
+            if (primary) {
+                wNameEl.textContent = primary.name;
+                wRoleEl.textContent = primary.role || (primary.fireMode.toUpperCase() + ' • Dano ' + primary.damageBody);
+                const bars = primary.statsBars || { damage: 70, fireRate: 75, accuracy: 75 };
+                if (barFills[0]) barFills[0].style.width = bars.damage + '%';
+                if (barFills[1]) barFills[1].style.width = bars.fireRate + '%';
+                if (barFills[2]) barFills[2].style.width = bars.accuracy + '%';
+            }
+
+            if (secondary && wSecNameEl && wSecRoleEl) {
+                wSecNameEl.textContent = secondary.name;
+                wSecRoleEl.textContent = secondary.role || (secondary.fireMode.toUpperCase() + ' • Dano ' + secondary.damageBody);
+            }
+        }
+
+        function createWeaponCard(weapon, isEquipped, slotType) {
+            const card = document.createElement('div');
+            card.className = 'weapon-select-card' + (isEquipped ? ' active' : '');
+            const desc = weapon.role || ('Dano: ' + weapon.damageBody + '/' + weapon.damageHead + ' • Pente: ' + weapon.magSize);
+
+            const tagEl = document.createElement('span');
+            tagEl.className = 'w-tag';
+            tagEl.textContent = isEquipped ? 'EQUIPADA' : 'DESBLOQUEADA';
+
+            const titleEl = document.createElement('h3');
+            titleEl.textContent = weapon.name;
+
+            const descEl = document.createElement('p');
+            descEl.textContent = desc;
+
+            card.appendChild(tagEl);
+            card.appendChild(titleEl);
+            card.appendChild(descEl);
+
+            card.addEventListener('click', () => {
+                if (slotType === 'secondary') {
+                    GameData.setEquippedSecondary(weapon.id);
+                } else {
+                    GameData.setEquippedPrimary(weapon.id);
+                }
+                updateShowcaseUI();
+                renderArsenalGrids();
+            });
+            return card;
+        }
+
+        function renderArsenalGrids() {
+            const primaries = GameData.getPrimaryWeapons();
+            const secondaries = GameData.getSecondaryWeapons();
+            const equippedPrimary = GameData.getEquippedPrimary();
+            const equippedSecondary = GameData.getEquippedSecondary();
+
+            primaryGridEl.innerHTML = '';
+            primaries.forEach((w) => {
+                const isEq = equippedPrimary && equippedPrimary.id === w.id;
+                primaryGridEl.appendChild(createWeaponCard(w, isEq, 'primary'));
+            });
+
+            secondaryGridEl.innerHTML = '';
+            if (secondaries.length === 0) {
+                secondaryGridEl.textContent = 'Nenhuma arma secundária cadastrada no Editor JSON.';
+            } else {
+                secondaries.forEach((w) => {
+                    const isEq = equippedSecondary && equippedSecondary.id === w.id;
+                    secondaryGridEl.appendChild(createWeaponCard(w, isEq, 'secondary'));
+                });
+            }
+        }
+
+        function renderBestiary() {
+            if (!enemyListEl || !Array.isArray(GameData.enemies)) return;
+            const dotClasses = ['red', 'dark', 'crimson'];
+            enemyListEl.innerHTML = '';
+
+            GameData.enemies.forEach((enemy, idx) => {
+                const item = document.createElement('div');
+                item.className = 'enemy-item';
+
+                const dot = document.createElement('div');
+                dot.className = 'enemy-dot ' + dotClasses[idx % dotClasses.length];
+
+                const meta = document.createElement('div');
+                meta.className = 'enemy-meta';
+
+                const strong = document.createElement('strong');
+                strong.textContent = enemy.name;
+
+                const spanDesc = document.createElement('span');
+                const roleText = enemy.description || (enemy.aiType === 'melee_rush' ? 'Corpo-a-Corpo' : 'Tático');
+                spanDesc.textContent = enemy.hp + ' HP • ' + roleText;
+
+                meta.appendChild(strong);
+                meta.appendChild(spanDesc);
+
+                const kills = document.createElement('span');
+                kills.className = 'enemy-kills';
+                kills.textContent = (enemy.scoreReward || 100) + ' pts';
+
+                item.appendChild(dot);
+                item.appendChild(meta);
+                item.appendChild(kills);
+                enemyListEl.appendChild(item);
+            });
+        }
+
+        GameData.whenReady(() => {
+            syncModeUI();
+            updateShowcaseUI();
+            renderArsenalGrids();
+            renderBestiary();
+        });
+    </script>
 </body>
 </html>

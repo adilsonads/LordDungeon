@@ -3,127 +3,162 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lord Dungeon - Mundo</title>
+    <title>Minimalist Tactical 1v1 FPS</title>
     <link rel="stylesheet" href="src/css/style.css">
-    <link rel="stylesheet" href="src/css/intereface.css">
-    <link rel="stylesheet" href="src/css/gameHud.css">
 </head>
 <body>
-    <!-- Viewport WebGL 3D -->
-    <canvas id="gameCanvas"></canvas>
-    <div id="crosshair">+</div>
+    <canvas id="glCanvas"></canvas>
 
-    <!-- HUD Superior Esquerdo: Status do Personagem e Bloco na Mão -->
+    <div id="damage-vignette"></div>
+
     <div id="hud">
-        <div class="ld-char-hud">
-            <strong id="hud-char-name">Aventureiro</strong>
-            <span id="hud-char-level" class="ld-hud-tag">Nv. 1</span>
-            <span id="hud-char-hp" class="ld-hud-hp">HP: 100/100</span>
+        <div id="top-bar">
+            <div class="score-panel">
+                <span class="team-label">VOCÊ</span>
+                <span id="score-player" class="score-num">0</span>
+            </div>
+            <div id="fps-counter">120 FPS</div>
+            <div class="score-panel">
+                <span id="score-bot" class="score-num bot-score">0</span>
+                <span class="team-label">OPONENTES</span>
+            </div>
         </div>
-        <div class="ld-block-hud">
-            Mão: <span id="blockType">Mão Vazia</span> | Teclas 1-9 ou Scroll
+
+        <div id="round-banner" class="hidden">
+            <div id="banner-title">ROUND VENCIDO</div>
+            <div id="banner-sub">Próximo round em instantes...</div>
         </div>
-        <div id="zone-hud" class="hidden"></div>
+
+        <div id="crosshair">
+            <div class="ch-line ch-top"></div>
+            <div class="ch-line ch-bottom"></div>
+            <div class="ch-line ch-left"></div>
+            <div class="ch-line ch-right"></div>
+            <div id="hitmarker"></div>
+        </div>
+
+        <div id="reload-hint" class="hidden">RECARREGANDO...</div>
+
+        <div class="hp-box">
+            <span class="hp-label">HP</span>
+            <span id="hp-current">100</span>
+        </div>
+
+        <div class="ammo-box">
+            <div id="weapon-hud-info" style="font-size: 11px; letter-spacing: 0.8px; opacity: 0.85; margin-bottom: 4px; text-align: right;">
+                <span id="weapon-slot-badge">[1] PRIMÁRIA</span> • <span id="weapon-name-hud">RIFLE TÁTICO MK-18</span>
+            </div>
+            <div>
+                <span id="ammo-current">30</span>
+                <span class="ammo-sep">/</span>
+                <span id="ammo-reserve">90</span>
+            </div>
+        </div>
     </div>
 
-    <!-- Aviso flutuante exclusivo do Modo Editor -->
-    <div id="editor-hud" class="hidden">
-        <b>MODO EDITOR</b> | <span id="editor-mode-label">EDITAR MUNDO</span> | <b>F</b>: Voo | <b>Tab/F2</b>: Alternar
-        <div class="editor-map-actions">
-            <button type="button" id="btn-save-official-map">💾 Salvar Mapa Oficial</button>
-            <button type="button" id="btn-reload-official-map">🔄 Recarregar Mapa Oficial</button>
-            <button type="button" id="btn-editor-mode">Modo Editor: ON</button>
-            <button type="button" id="btn-fly">Voo: ON</button>
-        </div>
-        <div class="editor-map-actions"><button type="button" id="btn-zone-tool">▦ Modo Zonas</button><button type="button" id="btn-zone-save">Salvar Zonas</button><button type="button" id="btn-fill-tool">▣ Preencher Caixa</button><button type="button" id="btn-set-spawn">⌖ Definir Spawn Aqui</button><button type="button" id="btn-catalog">Catálogo (E)</button></div>
-        <div id="zone-overlay"></div>
-        <div id="editor-map-status" aria-live="polite"></div>
-    </div>
+    <div id="overlay">
+        <!-- Painel Principal (Pause / Início) -->
+        <div id="main-panel" class="panel">
+            <h1>ARENA TÁTICA</h1>
+            <p class="subtitle">Elimine todos os oponentes para vencer o round</p>
 
-    <!-- Menu de Pausa In-Game (Abre ao pressionar ESC e destravar o ponteiro) -->
-    <div id="pause-menu" class="hidden">
-        <div class="mc-window ld-pause-box">
-            <h2 class="mc-title">JOGO PAUSADO</h2>
-            <p id="pause-subtitle" class="mc-subtitle">Reino de Aethelgard</p>
-
-            <div class="menu-buttons">
-                <button type="button" id="btn-resume-game" class="mc-btn">▶ Continuar Jogando</button>
-                <button type="button" id="btn-save-game" class="mc-btn secondary">💾 Salvar Progresso</button>
-                <button type="button" id="btn-reset-test" class="mc-btn danger hidden">🔄 Recarregar Mapa Oficial</button>
-                <button type="button" id="btn-back-lobby" class="mc-btn danger">🚪 Voltar ao Lobby</button>
+            <div class="controls-grid">
+                <div><span>WASD</span> Mover</div>
+                <div><span>ESPAÇO</span> Pular</div>
+                <div><span>SHIFT / CTRL</span> Agachar (Silencioso)</div>
+                <div><span>CLICK ESQ.</span> Atirar</div>
+                <div><span>1 / 2 / SCROLL</span> Trocar Arma</div>
+                <div><span>R</span> Recarregar</div>
+                <div><span>ESC</span> Pausar / Menu</div>
             </div>
 
-            <p id="pause-status" class="mc-status" aria-live="polite"></p>
-        </div>
-    </div>
-
-    <!-- Hotbar fixa na parte inferior da tela durante o jogo -->
-    <div id="hotbar-container">
-        <div id="hotbar" class="mc-grid-9"></div>
-    </div>
-
-    <!-- Modal do Inventário (Abre/Fecha com a tecla E) -->
-    <div id="inventory-modal" class="hidden">
-        <div class="mc-window">
-            <!-- Parte Superior: Armadura, Personagem e Fabricação -->
-            <div class="mc-top-section">
-                <!-- Coluna de Armadura (4 slots) -->
-                <div class="mc-armor-col">
-                    <div class="mc-slot armor-helmet" title="Capacete"></div>
-                    <div class="mc-slot armor-chest" title="Peitoral"></div>
-                    <div class="mc-slot armor-legs" title="Calças"></div>
-                    <div class="mc-slot armor-boots" title="Botas"></div>
+            <div class="settings-box">
+                <div class="setting-row">
+                    <label for="sens-slider">Sensibilidade Mouse: <strong id="sens-val">2.2</strong></label>
+                    <input type="range" id="sens-slider" min="0.5" max="6.0" step="0.1" value="2.2">
                 </div>
 
-                <!-- Visor Preto do Personagem -->
-                <div class="mc-player-preview">
-                    <div class="steve-sprite">
-                        <div class="steve-head">
-                            <div class="steve-hair"></div>
-                            <div class="steve-eyes"></div>
-                            <div class="steve-mouth"></div>
-                        </div>
-                        <div class="steve-torso">
-                            <div class="steve-arm left"></div>
-                            <div class="steve-arm right"></div>
-                        </div>
-                        <div class="steve-legs">
-                            <div class="steve-leg"></div>
-                            <div class="steve-leg"></div>
-                        </div>
+                <div class="setting-row">
+                    <label for="ch-size-slider">Tamanho da Mira: <strong id="ch-size-val">8px</strong></label>
+                    <input type="range" id="ch-size-slider" min="4" max="20" step="1" value="8">
+                </div>
+
+                <div class="setting-row">
+                    <label>Cor da Mira</label>
+                    <div class="btn-group">
+                        <button type="button" class="opt-btn color-btn active" data-color="#ff1e1e">Vermelho</button>
+                        <button type="button" class="opt-btn color-btn" data-color="#10b981">Verde</button>
+                        <button type="button" class="opt-btn color-btn" data-color="#06b6d4">Ciano</button>
+                        <button type="button" class="opt-btn color-btn" data-color="#111315">Preto</button>
                     </div>
-                </div>
-
-                <!-- Slot de Escudo (Segunda Mão) -->
-                <div class="mc-offhand-col">
-                    <div class="mc-slot armor-shield" title="Segunda Mão"></div>
-                </div>
-
-                <!-- Área de Fabricação (2x2 -> Resultado + Livro) -->
-                <div class="mc-crafting-area">
-                    <div class="mc-label">Fabricação</div>
-                    <div class="mc-crafting-row">
-                        <div class="mc-craft-grid" id="craft-grid">
-                            <div class="mc-slot"></div>
-                            <div class="mc-slot"></div>
-                            <div class="mc-slot"></div>
-                            <div class="mc-slot"></div>
-                        </div>
-                        <div class="mc-arrow">➔</div>
-                        <div class="mc-slot mc-craft-result" id="craft-result"></div>
-                    </div>
-                    <div class="mc-recipe-btn" title="Livro de Receitas">📗</div>
                 </div>
             </div>
 
-            <!-- Grade Principal do Inventário (3 linhas x 9 colunas = 27 slots) -->
-            <div class="mc-main-inv mc-grid-9" id="inv-main-grid"></div>
+            <div class="menu-actions">
+                <button type="button" id="open-settings-btn" class="secondary-btn">CONFIGURAÇÕES DE PARTIDA</button>
+                <button type="button" id="play-btn">ENTRAR NA ARENA</button>
+                <button type="button" id="back-lobby-btn" class="secondary-btn" onclick="window.location.href='index.html'">VOLTAR AO LOBBY</button>
+            </div>
+        </div>
 
-            <!-- Barra Rápida dentro do Inventário (1 linha x 9 colunas = 9 slots) -->
-            <div class="mc-inv-hotbar mc-grid-9" id="inv-hotbar-grid"></div>
+        <!-- Painel de Configurações de Partida -->
+        <div id="settings-panel" class="panel hidden">
+            <h1>CONFIGURAÇÕES</h1>
+            <p class="subtitle">Personalize o layout da arena e os oponentes</p>
+
+            <div class="settings-box">
+                <div class="section-tag">MAPA DA ARENA</div>
+
+                <div class="setting-row">
+                    <label>Layout dos Blocos</label>
+                    <div class="btn-group">
+                        <button type="button" class="opt-btn map-mode-btn active" data-mode="default">Padrão</button>
+                        <button type="button" class="opt-btn map-mode-btn" data-mode="custom">Custom / Aleatório</button>
+                    </div>
+                </div>
+
+                <div id="custom-map-controls" class="sub-controls disabled-area">
+                    <div class="setting-row">
+                        <label for="small-blocks-slider">Blocos Pequenos (Cobertura Baixa): <strong id="small-blocks-val">6</strong></label>
+                        <input type="range" id="small-blocks-slider" min="0" max="14" step="1" value="6">
+                    </div>
+
+                    <div class="setting-row">
+                        <label for="large-blocks-slider">Blocos Grandes (Pilares Altos): <strong id="large-blocks-val">7</strong></label>
+                        <input type="range" id="large-blocks-slider" min="0" max="12" step="1" value="7">
+                    </div>
+                </div>
+
+                <div class="section-tag">INTELIGÊNCIA ARTIFICIAL (BOTS)</div>
+
+                <div class="setting-row">
+                    <label>Dificuldade dos Bots</label>
+                    <div class="btn-group">
+                        <button type="button" class="opt-btn diff-btn" data-diff="easy">Fácil</button>
+                        <button type="button" class="opt-btn diff-btn active" data-diff="medium">Médio</button>
+                        <button type="button" class="opt-btn diff-btn" data-diff="pro">Pro</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <label for="bot-count-slider">Quantidade de Bots: <strong id="bot-count-val">1</strong></label>
+                    <input type="range" id="bot-count-slider" min="1" max="5" step="1" value="1">
+                </div>
+            </div>
+
+            <div class="menu-actions">
+                <button type="button" id="apply-settings-btn">SALVAR E REINICIAR ROUND</button>
+                <button type="button" id="close-settings-btn" class="secondary-btn">VOLTAR</button>
+            </div>
         </div>
     </div>
 
-    <script type="module" src="src/js/script.js?v=22"></script>
+    <script src="src/js/dataLoader.js"></script>
+    <script src="src/js/math.js"></script>
+    <script src="src/js/audio.js"></script>
+    <script src="src/js/renderer.js"></script>
+    <script src="src/js/world.js"></script>
+    <script src="src/js/bot.js"></script>
+    <script src="src/js/game.js"></script>
 </body>
 </html>

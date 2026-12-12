@@ -1,0 +1,162 @@
+[
+  {
+    "id": "mk18_rifle",
+    "name": "RIFLE TÁTICO MK-18",
+    "role": "Assalto Automático • Calibre 5.56mm",
+    "fireMode": "auto",
+    "pellets": 1,
+    "damageBody": 25,
+    "damageHead": 100,
+    "fireRate": 0.1,
+    "magSize": 30,
+    "reserveAmmo": 90,
+    "reloadTime": 1.35,
+    "spreadBase": 0.004,
+    "spreadPerShot": 0.007,
+    "maxSpread": 0.06,
+    "recoilPitch": 0.014,
+    "knockback": 3.5,
+    "statsBars": {
+      "damage": 72,
+      "fireRate": 84,
+      "accuracy": 78
+    },
+    "colors": {
+      "primary": [
+        0.08,
+        0.08,
+        0.09
+      ],
+      "accent": [
+        0.22,
+        0.22,
+        0.24
+      ],
+      "sight": [
+        1.0,
+        0.1,
+        0.1
+      ]
+    }
+  },
+  {
+    "id": "breacher_12",
+    "name": "ESCOPETA BREACHER-12",
+    "role": "Combate Próximo • 8 Projéteis",
+    "fireMode": "semi",
+    "pellets": 8,
+    "damageBody": 16,
+    "damageHead": 34,
+    "fireRate": 0.68,
+    "magSize": 8,
+    "reserveAmmo": 32,
+    "reloadTime": 1.65,
+    "spreadBase": 0.055,
+    "spreadPerShot": 0.025,
+    "maxSpread": 0.12,
+    "recoilPitch": 0.055,
+    "knockback": 12.0,
+    "statsBars": {
+      "damage": 96,
+      "fireRate": 32,
+      "accuracy": 40
+    },
+    "colors": {
+      "primary": [
+        0.12,
+        0.12,
+        0.14
+      ],
+      "accent": [
+        0.35,
+        0.36,
+        0.38
+      ],
+      "sight": [
+        0.0,
+        1.0,
+        0.4
+      ]
+    }
+  },
+  {
+    "id": "spectre_50",
+    "name": "SNIPER SPECTRE .50",
+    "role": "Precisão Letal • Ferrolho",
+    "fireMode": "semi",
+    "pellets": 1,
+    "damageBody": 95,
+    "damageHead": 250,
+    "fireRate": 1.15,
+    "magSize": 5,
+    "reserveAmmo": 25,
+    "reloadTime": 1.9,
+    "spreadBase": 0.0005,
+    "spreadPerShot": 0.04,
+    "maxSpread": 0.09,
+    "recoilPitch": 0.085,
+    "knockback": 16.0,
+    "statsBars": {
+      "damage": 100,
+      "fireRate": 20,
+      "accuracy": 98
+    },
+    "colors": {
+      "primary": [
+        0.06,
+        0.07,
+        0.08
+      ],
+      "accent": [
+        0.75,
+        0.1,
+        0.1
+      ],
+      "sight": [
+        0.0,
+        0.9,
+        1.0
+      ]
+    }
+  },
+  {
+    "id": "viper_pistol",
+    "name": "PISTOLA VIPER 9MM",
+    "role": "Secundária Tática • Semiautomática",
+    "fireMode": "semi",
+    "pellets": 1,
+    "damageBody": 22,
+    "damageHead": 75,
+    "fireRate": 0.16,
+    "magSize": 15,
+    "reserveAmmo": 60,
+    "reloadTime": 1.05,
+    "spreadBase": 0.006,
+    "spreadPerShot": 0.012,
+    "maxSpread": 0.05,
+    "recoilPitch": 0.018,
+    "knockback": 2.5,
+    "statsBars": {
+      "damage": 54,
+      "fireRate": 70,
+      "accuracy": 82
+    },
+    "colors": {
+      "primary": [
+        0.14,
+        0.14,
+        0.16
+      ],
+      "accent": [
+        0.85,
+        0.85,
+        0.88
+      ],
+      "sight": [
+        1.0,
+        0.1,
+        0.1
+      ]
+    }
+  }
+]

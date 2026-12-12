@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARENA TÁTICA // Editor JSON de Armas & Inimigos</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+        body { background: #e6e8ec; color: #111315; padding: 24px 36px; }
+        .container { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+        header {
+            background: #ffffff; padding: 18px 24px; border-radius: 6px;
+            border-left: 5px solid #ff1e1e; display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.06);
+        }
+        header h1 { font-size: 20px; font-weight: 900; letter-spacing: 2px; }
+        header p { font-size: 12px; color: #6c737d; }
+        .header-actions { display: flex; gap: 10px; }
+        .btn {
+            padding: 10px 16px; border-radius: 4px; font-size: 12px; font-weight: 800;
+            letter-spacing: 1px; border: none; cursor: pointer; text-decoration: none;
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+        .btn-primary { background: #ff1e1e; color: #ffffff; }
+        .btn-primary:hover { background: #e01515; }
+        .btn-dark { background: #111315; color: #ffffff; }
+        .btn-dark:hover { background: #262a30; }
+        .btn-light { background: #eef0f4; color: #111315; border: 1px solid #d4d8df; }
+        .btn-light:hover { background: #e2e5eb; }
+        .tabs { display: flex; gap: 10px; }
+        .tab-btn {
+            padding: 12px 24px; background: #ffffff; border: 2px solid #dcdfe4; border-radius: 5px;
+            font-size: 13px; font-weight: 800; letter-spacing: 1.5px; cursor: pointer; color: #4a5058;
+        }
+        .tab-btn.active { background: #111315; color: #ffffff; border-color: #111315; }
+        .workspace { display: grid; grid-template-columns: 320px 1fr; gap: 20px; align-items: start; }
+        .sidebar, .editor-card {
+            background: #ffffff; border-radius: 6px; padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.06); border-top: 3px solid #111315;
+        }
+        .editor-card { border-top-color: #ff1e1e; }
+        .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+        .list-header h2 { font-size: 13px; font-weight: 900; letter-spacing: 1.5px; color: #ff1e1e; }
+        .item-list { display: flex; flex-direction: column; gap: 8px; }
+        .list-item {
+            padding: 12px; border: 1px solid #e2e5ea; border-radius: 4px; cursor: pointer;
+            background: #f8f9fb; transition: all 0.15s;
+        }
+        .list-item:hover { border-color: #ff1e1e; }
+        .list-item.active { background: #111315; color: #ffffff; border-color: #111315; }
+        .list-item strong { display: block; font-size: 13px; }
+        .list-item span { font-size: 11px; color: #6c737d; }
+        .list-item.active span { color: #b4bbc4; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+        .field { display: flex; flex-direction: column; gap: 5px; }
+        .field.full { grid-column: 1 / -1; }
+        .field label { font-size: 11px; font-weight: 800; color: #4a5058; letter-spacing: 0.5px; }
+        .field input, .field select {
+            padding: 9px 11px; border: 1px solid #d4d8df; border-radius: 4px; font-size: 13px;
+            background: #f9fafb; color: #111315;
+        }
+        .field input:focus, .field select:focus { outline: none; border-color: #ff1e1e; background: #ffffff; }
+        .form-footer {
+            margin-top: 20px; padding-top: 16px; border-top: 1px solid #e6e8ec;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .toast {
+            position: fixed; bottom: 24px; right: 24px; background: #111315; color: #ffffff;
+            padding: 12px 20px; border-radius: 4px; border-left: 4px solid #00ff66;
+            font-size: 13px; font-weight: 700; opacity: 0; transition: opacity 0.2s; pointer-events: none;
+        }
+        .toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>ESTÚDIO DE DADOS // JSON EDITOR</h1>
+                <p>Crie e balanceie armas, soldados e zumbis com sincronização instantânea no jogo</p>
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-light" id="btn-export-json">BAIXAR .JSON</button>
+                <button class="btn btn-light" id="btn-reset-defaults">RESTAURAR PADRÃO</button>
+                <a href="index.html" class="btn btn-dark">VOLTAR AO LOBBY</a>
+            </div>
+        </header>
+
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="weapons">ARMAS (weapons.json)</button>
+            <button class="tab-btn" data-tab="enemies">INIMIGOS & ZUMBIS (enemies.json)</button>
+        </div>
+
+        <div class="workspace">
+            <aside class="sidebar">
+                <div class="list-header">
+                    <h2 id="sidebar-title">ARMAS CADASTRADAS</h2>
+                    <button class="btn btn-primary" id="btn-new-item">+ NOVO</button>
+                </div>
+                <div class="item-list" id="item-list"></div>
+            </aside>
+
+            <main class="editor-card">
+                <h2 id="editor-title" style="font-size: 16px; font-weight: 900; letter-spacing: 1px;">EDITAR REGISTRO</h2>
+                <form id="editor-form"></form>
+                <div class="form-footer">
+                    <button type="button" class="btn btn-light" id="btn-delete-item" style="color: #ff1e1e;">EXCLUIR</button>
+                    <button type="button" class="btn btn-primary" id="btn-save-item">SALVAR ALTERAÇÕES</button>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div id="toast" class="toast">Alterações salvas no jogo!</div>
+
+    <script src="src/js/dataLoader.js"></script>
+    <script src="src/js/lobby.js"></script>
+</body>
+</html>

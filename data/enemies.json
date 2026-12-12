@@ -1,0 +1,104 @@
+[
+  {
+    "id": "tactical_soldier",
+    "name": "Soldado Tático",
+    "description": "IA tática com cobertura, flanqueamento e rifle automático.",
+    "aiType": "ranged_tactical",
+    "hp": 100,
+    "speed": 6.2,
+    "scale": {
+      "width": 1.0,
+      "height": 1.0
+    },
+    "attackRange": 35.0,
+    "attackCooldown": 0.17,
+    "damageBody": 15,
+    "damageHead": 40,
+    "scoreReward": 100,
+    "colors": {
+      "main": [
+        1.0,
+        0.1,
+        0.1
+      ],
+      "dark": [
+        0.75,
+        0.05,
+        0.05
+      ],
+      "visor": [
+        0.08,
+        0.08,
+        0.09
+      ]
+    }
+  },
+  {
+    "id": "zombie_runner",
+    "name": "Zumbi Corredor",
+    "description": "Infectado veloz que avança em linha reta para ataque corpo-a-corpo.",
+    "aiType": "melee_rush",
+    "hp": 65,
+    "speed": 8.4,
+    "scale": {
+      "width": 0.92,
+      "height": 0.96
+    },
+    "attackRange": 1.45,
+    "attackCooldown": 0.75,
+    "damageBody": 18,
+    "damageHead": 18,
+    "scoreReward": 75,
+    "colors": {
+      "main": [
+        0.24,
+        0.52,
+        0.28
+      ],
+      "dark": [
+        0.14,
+        0.32,
+        0.17
+      ],
+      "visor": [
+        1.0,
+        0.15,
+        0.15
+      ]
+    }
+  },
+  {
+    "id": "zombie_tank",
+    "name": "Brutamonte Blindado",
+    "description": "Monstro pesado de horda com muita vida e golpe devastador.",
+    "aiType": "melee_rush",
+    "hp": 320,
+    "speed": 4.1,
+    "scale": {
+      "width": 1.45,
+      "height": 1.32
+    },
+    "attackRange": 1.85,
+    "attackCooldown": 1.25,
+    "damageBody": 38,
+    "damageHead": 38,
+    "scoreReward": 250,
+    "colors": {
+      "main": [
+        0.38,
+        0.12,
+        0.16
+      ],
+      "dark": [
+        0.2,
+        0.06,
+        0.08
+      ],
+      "visor": [
+        1.0,
+        0.65,
+        0.0
+      ]
+    }
+  }
+]
