@@ -153,5 +153,26 @@ const AudioEngine = {
         gain.connect(this.ctx.destination);
         osc.start(now);
         osc.stop(now + 0.14);
+    },
+
+    /**
+     * Sintetiza som de passo tatico (jogador/soldado) ou pesado (monstro/zumbi).
+     * @param {number} [volume=0.12] - Volume do passo (0.0 a 1.0).
+     * @param {boolean} [isHeavy=false] - Se `true`, gera timbre mais grave e pesado.
+     */
+    playFootstep(volume = 0.12, isHeavy = false) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = isHeavy ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(isHeavy ? 95 : 155, now);
+        osc.frequency.exponentialRampToValueAtTime(isHeavy ? 38 : 65, now + 0.065);
+        gain.gain.setValueAtTime(Math.max(0.005, volume), now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
     }
 };

@@ -1,7 +1,7 @@
 /**
- * @fileoverview Motor de Rulesets plugaveis para modos de jogo.
- * Separa as regras de partida (vitoria, derrota, ondas, respawn, placar)
- * do nucleo universal de fisica, balistica e IA.
+ * @fileoverview Motor de Rulesets orientado a regras granulares combinaveis.
+ * Permite configurar livremente respawn de inimigos, comportamento ao limpar onda,
+ * respawn do jogador, modo de pontuacao e progressao por ondas via `modes.json`.
  */
 
 const Rulesets = {
@@ -32,7 +32,25 @@ const Rulesets = {
         return GameData.enemies;
     },
 
-    elimination: {
+    /**
+     * Normaliza as regras granulares de um modo (garantindo compatibilidade com presets antigos).
+     * @param {Object} modeCfg - Configuracao do modo.
+     * @returns {Object} Regras normalizadas.
+     */
+    normalizeRules(modeCfg) {
+        const rs = (modeCfg && modeCfg.ruleset) || 'elimination';
+        return {
+            enemyRespawn: (modeCfg && modeCfg.enemyRespawn) || (rs === 'deathmatch' ? 'individual' : 'none'),
+            onAllEnemiesDead: (modeCfg && modeCfg.onAllEnemiesDead) || (rs === 'horde' ? 'next_wave_inplace' : 'reset_round'),
+            playerRespawn: (modeCfg && modeCfg.playerRespawn) || (rs === 'deathmatch' ? 'timed' : 'round_reset'),
+            scoreMode: (modeCfg && modeCfg.scoreMode) || (rs === 'deathmatch' ? 'per_kill' : 'per_round'),
+            waveProgression: (modeCfg && typeof modeCfg.waveProgression === 'boolean') ? modeCfg.waveProgression : (rs === 'horde'),
+            respawnDelay: Math.max(0.4, Number(modeCfg && modeCfg.respawnDelay) || 2.0),
+            scoreLimit: Number(modeCfg && modeCfg.scoreLimit) || 0
+        };
+    },
+
+    unified: {
         init(ctx) {
             ctx.playerRespawnTimer = 0;
             ctx.botRespawnQueue = [];
@@ -41,6 +59,25 @@ const Rulesets = {
         buildSpawnList(ctx, modeCfg) {
             const pool = Rulesets.resolveEnemyPool(modeCfg);
             if (pool.length === 0) return null;
+            const rules = Rulesets.normalizeRules(modeCfg);
+
+            if (rules.waveProgression) {
+                const baseCount = Number(modeCfg && modeCfg.waveBaseCount) || 2;
+                const maxCount = Number(modeCfg && modeCfg.waveMaxCount) || 10;
+                const total = Math.max(1, Math.min(maxCount, baseCount + ctx.match.wave));
+                const runner = pool.find((e) => e.id === 'zombie_runner') || pool[0];
+                const tank = pool.find((e) => e.id === 'zombie_tank') || pool[pool.length - 1];
+                const list = [];
+                for (let i = 0; i < total; i++) {
+                    if (ctx.match.wave >= 2 && pool.length > 1 && (i + 1) % 3 === 0) {
+                        list.push(tank);
+                    } else {
+                        list.push(runner);
+                    }
+                }
+                return list;
+            }
+
             const rawCount = (modeCfg && Number(modeCfg.botCount) > 0) ? Number(modeCfg.botCount) : ctx.getConfiguredBotCount();
             const total = Math.max(1, Math.min(10, rawCount));
             const list = [];
@@ -48,87 +85,6 @@ const Rulesets = {
                 list.push(pool[i % pool.length]);
             }
             return list;
-        },
-
-        update() {},
-
-        onEntityKilled(ctx, modeCfg, payload) {
-            if (!payload || ctx.match.roundOver) return;
-            if (payload.victim === ctx.player) {
-                const reason = payload.cause === 'fall'
-                    ? 'ELIMINADO POR QUEDA'
-                    : (payload.isHeadshot ? 'ELIMINADO POR HEADSHOT' : 'VOCE FOI ABATIDO');
-                ctx.endRound(false, reason);
-                return;
-            }
-            if (ctx.getAliveBotsCount() === 0) {
-                const scoreLimit = Number(modeCfg && modeCfg.scoreLimit) || 0;
-                const willWinMatch = scoreLimit > 0 && (ctx.match.playerScore + 1) >= scoreLimit;
-                ctx.endRound(true, willWinMatch ? 'VITORIA DA PARTIDA!' : (payload.isHeadshot ? 'HEADSHOT!' : 'INIMIGOS ELIMINADOS'));
-            }
-        },
-
-        getHudBotLabel(ctx, modeCfg, aliveCount) {
-            return aliveCount + ' BOTS (' + ctx.match.botScore + ')';
-        }
-    },
-
-    horde: {
-        init(ctx) {
-            ctx.playerRespawnTimer = 0;
-            ctx.botRespawnQueue = [];
-        },
-
-        buildSpawnList(ctx, modeCfg) {
-            const pool = Rulesets.resolveEnemyPool(modeCfg);
-            if (pool.length === 0) return null;
-            const baseCount = Number(modeCfg && modeCfg.waveBaseCount) || 2;
-            const maxCount = Number(modeCfg && modeCfg.waveMaxCount) || 10;
-            const total = Math.max(1, Math.min(maxCount, baseCount + ctx.match.wave));
-
-            const runner = pool.find((e) => e.id === 'zombie_runner') || pool[0];
-            const tank = pool.find((e) => e.id === 'zombie_tank') || pool[pool.length - 1];
-
-            const list = [];
-            for (let i = 0; i < total; i++) {
-                if (ctx.match.wave >= 2 && pool.length > 1 && (i + 1) % 3 === 0) {
-                    list.push(tank);
-                } else {
-                    list.push(runner);
-                }
-            }
-            return list;
-        },
-
-        update() {},
-
-        onEntityKilled(ctx, modeCfg, payload) {
-            if (!payload || ctx.match.roundOver) return;
-            if (payload.victim === ctx.player) {
-                const reason = payload.cause === 'fall'
-                    ? 'ELIMINADO POR QUEDA'
-                    : (payload.killer && payload.killer.name ? 'ELIMINADO POR ' + payload.killer.name.toUpperCase() : 'DEVORADO PELA HORDA');
-                ctx.endRound(false, reason);
-                return;
-            }
-            if (ctx.getAliveBotsCount() === 0) {
-                ctx.endRound(true, payload.isHeadshot ? 'HEADSHOT!' : 'ONDA LIMPA!');
-            }
-        },
-
-        getHudBotLabel(ctx, modeCfg, aliveCount) {
-            return 'ONDA ' + ctx.match.wave + ' • ' + aliveCount;
-        }
-    },
-
-    deathmatch: {
-        init(ctx) {
-            ctx.playerRespawnTimer = 0;
-            ctx.botRespawnQueue = [];
-        },
-
-        buildSpawnList(ctx, modeCfg) {
-            return Rulesets.elimination.buildSpawnList(ctx, modeCfg);
         },
 
         update(ctx, modeCfg, dt) {
@@ -152,40 +108,73 @@ const Rulesets = {
 
         onEntityKilled(ctx, modeCfg, payload) {
             if (!payload || ctx.match.roundOver) return;
-            const delay = Math.max(0.4, Number(modeCfg && modeCfg.respawnDelay) || 2.0);
-            const scoreLimit = Number(modeCfg && modeCfg.scoreLimit) || 0;
+            const rules = Rulesets.normalizeRules(modeCfg);
 
             if (payload.victim === ctx.player) {
-                ctx.match.botScore++;
+                if (rules.playerRespawn === 'timed') {
+                    ctx.match.botScore++;
+                    ctx.updateHUD();
+                    if (rules.scoreLimit > 0 && ctx.match.botScore >= rules.scoreLimit) {
+                        ctx.endRound(false, 'LIMITE DE ABATES ATINGIDO');
+                        ctx.match.playerScore = 0;
+                        ctx.match.botScore = 0;
+                    } else {
+                        ctx.playerRespawnTimer = rules.respawnDelay;
+                    }
+                    return;
+                }
+                const reason = payload.cause === 'fall'
+                    ? 'ELIMINADO POR QUEDA'
+                    : (payload.isHeadshot ? 'ELIMINADO POR HEADSHOT' : 'VOCE FOI ABATIDO');
+                ctx.endRound(false, reason);
+                return;
+            }
+
+            // Inimigo eliminado
+            if (rules.scoreMode === 'per_kill') {
+                ctx.match.playerScore++;
                 ctx.updateHUD();
-                if (scoreLimit > 0 && ctx.match.botScore >= scoreLimit) {
-                    ctx.endRound(false, 'LIMITE DE ABATES ATINGIDO');
+                if (rules.scoreLimit > 0 && ctx.match.playerScore >= rules.scoreLimit) {
+                    ctx.endRound(true, 'META DE ' + rules.scoreLimit + ' ABATES!');
                     ctx.match.playerScore = 0;
                     ctx.match.botScore = 0;
-                } else {
-                    ctx.playerRespawnTimer = delay;
+                    return;
+                }
+            }
+
+            if (rules.enemyRespawn === 'individual') {
+                if (payload.victim && typeof payload.victim.id === 'number') {
+                    ctx.botRespawnQueue.push({ botIndex: payload.victim.id, timer: rules.respawnDelay });
                 }
                 return;
             }
 
-            ctx.match.playerScore++;
-            ctx.updateHUD();
-            if (scoreLimit > 0 && ctx.match.playerScore >= scoreLimit) {
-                ctx.endRound(true, 'META DE ' + scoreLimit + ' ABATES!');
-                ctx.match.playerScore = 0;
-                ctx.match.botScore = 0;
-            } else if (payload.victim && typeof payload.victim.id === 'number') {
-                ctx.botRespawnQueue.push({ botIndex: payload.victim.id, timer: delay });
+            if (ctx.getAliveBotsCount() === 0) {
+                if (rules.onAllEnemiesDead === 'next_wave_inplace') {
+                    if (rules.scoreMode === 'per_round') ctx.match.playerScore++;
+                    ctx.advanceWaveInPlace();
+                } else {
+                    const willWinMatch = rules.scoreLimit > 0 && (ctx.match.playerScore + 1) >= rules.scoreLimit;
+                    ctx.endRound(true, willWinMatch ? 'VITORIA DA PARTIDA!' : (payload.isHeadshot ? 'HEADSHOT!' : 'INIMIGOS ELIMINADOS'));
+                }
             }
         },
 
         getHudBotLabel(ctx, modeCfg, aliveCount) {
-            const limit = Number(modeCfg && modeCfg.scoreLimit) || 0;
-            const prefix = limit > 0 ? ('META ' + limit + ' • ') : '';
+            const rules = Rulesets.normalizeRules(modeCfg);
+            if (rules.waveProgression) {
+                return 'ONDA ' + ctx.match.wave + ' • ' + aliveCount;
+            }
+            const prefix = rules.scoreLimit > 0 ? ('META ' + rules.scoreLimit + ' • ') : '';
             return prefix + aliveCount + ' BOTS (' + ctx.match.botScore + ')';
         }
     }
 };
+
+// Aliases de compatibilidade para presets antigos
+Rulesets.elimination = Rulesets.unified;
+Rulesets.horde = Rulesets.unified;
+Rulesets.deathmatch = Rulesets.unified;
 
 /**
  * Controlador de partida ativo que conecta o modo selecionado em `GameData` ao `Rulesets`.
@@ -193,7 +182,7 @@ const Rulesets = {
  */
 const RulesetRunner = {
     modeCfg: null,
-    ruleset: Rulesets.elimination,
+    ruleset: Rulesets.unified,
     playerRespawnTimer: 0,
     botRespawnQueue: [],
 
@@ -211,6 +200,7 @@ const RulesetRunner = {
         this.updateHUD = ctx.updateHUD;
         this.respawnPlayer = ctx.respawnPlayer;
         this.respawnBot = ctx.respawnBot;
+        this.advanceWaveInPlace = ctx.advanceWaveInPlace;
 
         const modeId = ctx.match.mode;
         const baseModeCfg = (typeof GameData !== 'undefined' && typeof GameData.getModeById === 'function')
@@ -224,36 +214,23 @@ const RulesetRunner = {
         } else {
             this.modeCfg = baseModeCfg;
         }
-        const rulesetKey = (this.modeCfg && this.modeCfg.ruleset && Rulesets[this.modeCfg.ruleset])
-            ? this.modeCfg.ruleset
-            : (modeId === 'horde' ? 'horde' : 'elimination');
-        this.ruleset = Rulesets[rulesetKey];
-        if (this.ruleset && typeof this.ruleset.init === 'function') {
-            this.ruleset.init(this, this.modeCfg);
-        }
+        this.ruleset = Rulesets.unified;
+        this.ruleset.init(this, this.modeCfg);
     },
 
     buildSpawnList() {
-        if (!this.ruleset || typeof this.ruleset.buildSpawnList !== 'function') return null;
         return this.ruleset.buildSpawnList(this, this.modeCfg);
     },
 
     update(dt) {
-        if (this.ruleset && typeof this.ruleset.update === 'function') {
-            this.ruleset.update(this, this.modeCfg, dt);
-        }
+        this.ruleset.update(this, this.modeCfg, dt);
     },
 
     onEntityKilled(payload) {
-        if (this.ruleset && typeof this.ruleset.onEntityKilled === 'function') {
-            this.ruleset.onEntityKilled(this, this.modeCfg, payload);
-        }
+        this.ruleset.onEntityKilled(this, this.modeCfg, payload);
     },
 
     getHudBotLabel(aliveCount) {
-        if (this.ruleset && typeof this.ruleset.getHudBotLabel === 'function') {
-            return this.ruleset.getHudBotLabel(this, this.modeCfg, aliveCount);
-        }
-        return aliveCount + ' BOTS (' + this.ctx.match.botScore + ')';
+        return this.ruleset.getHudBotLabel(this, this.modeCfg, aliveCount);
     }
 };

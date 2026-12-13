@@ -206,6 +206,11 @@ function renderForm() {
         `;
     } else if (currentTab === 'modes') {
         const rs = item.ruleset || 'elimination';
+        const enemyRespawn = item.enemyRespawn || (rs === 'deathmatch' ? 'individual' : 'none');
+        const onAllEnemiesDead = item.onAllEnemiesDead || (rs === 'horde' ? 'next_wave_inplace' : 'reset_round');
+        const playerRespawn = item.playerRespawn || (rs === 'deathmatch' ? 'timed' : 'round_reset');
+        const scoreMode = item.scoreMode || (rs === 'deathmatch' ? 'per_kill' : 'per_round');
+        const waveProg = typeof item.waveProgression === 'boolean' ? item.waveProgression : (rs === 'horde');
         const selectedEnemies = Array.isArray(item.enemyIds) ? item.enemyIds : [];
         const enemyCheckboxes = (GameData.enemies || []).map((en) => {
             const checked = selectedEnemies.includes(en.id) ? 'checked' : '';
@@ -219,11 +224,53 @@ function renderForm() {
                 <div class="field full"><label>DESCRICAO NO LOBBY</label><input name="description" value="${escapeHtml(item.description || '')}"></div>
                 <div class="field"><label>ETIQUETA (BADGE)</label><input name="badge" value="${escapeHtml(item.badge || 'CUSTOM')}"></div>
                 <div class="field">
-                    <label>MOTOR DE REGRAS (Ruleset)</label>
+                    <label>PRESET BASE</label>
                     <select name="ruleset">
-                        <option value="elimination" ${rs === 'elimination' ? 'selected' : ''}>Eliminacao por Round (Duelo)</option>
-                        <option value="horde" ${rs === 'horde' ? 'selected' : ''}>Horda por Ondas (Sobrevivencia)</option>
-                        <option value="deathmatch" ${rs === 'deathmatch' ? 'selected' : ''}>Mata-Mata Continuo (Respawn)</option>
+                        <option value="elimination" ${rs === 'elimination' ? 'selected' : ''}>Duelo / Eliminacao</option>
+                        <option value="horde" ${rs === 'horde' ? 'selected' : ''}>Horda / Ondas</option>
+                        <option value="deathmatch" ${rs === 'deathmatch' ? 'selected' : ''}>Mata-Mata / Respawn</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>AO ELIMINAR INIMIGO</label>
+                    <select name="enemyRespawn">
+                        <option value="none" ${enemyRespawn === 'none' ? 'selected' : ''}>Nao renasce (aguarda fim do round/onda)</option>
+                        <option value="individual" ${enemyRespawn === 'individual' ? 'selected' : ''}>Renasce individualmente em outro ponto</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>AO LIMPAR TODOS OS INIMIGOS</label>
+                    <select name="onAllEnemiesDead">
+                        <option value="reset_round" ${onAllEnemiesDead === 'reset_round' ? 'selected' : ''}>Encerrar round e resetar posicoes</option>
+                        <option value="next_wave_inplace" ${onAllEnemiesDead === 'next_wave_inplace' ? 'selected' : ''}>Proxima onda sem resetar o jogador</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>AO JOGADOR MORRER</label>
+                    <select name="playerRespawn">
+                        <option value="round_reset" ${playerRespawn === 'round_reset' ? 'selected' : ''}>Encerrar round / resetar onda</option>
+                        <option value="timed" ${playerRespawn === 'timed' ? 'selected' : ''}>Respawn automatico mantendo a partida</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>SISTEMA DE PONTUACAO</label>
+                    <select name="scoreMode">
+                        <option value="per_round" ${scoreMode === 'per_round' ? 'selected' : ''}>1 ponto por round/onda vencida</option>
+                        <option value="per_kill" ${scoreMode === 'per_kill' ? 'selected' : ''}>1 ponto por inimigo abatido</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>PROGRESSAO POR ONDAS</label>
+                    <select name="waveProgression">
+                        <option value="false" ${!waveProg ? 'selected' : ''}>Quantidade fixa de inimigos</option>
+                        <option value="true" ${waveProg ? 'selected' : ''}>Escala por onda (Base -> Maximo)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>MANTER HP/MUNICAO ENTRE ONDAS</label>
+                    <select name="keepResourcesBetweenWaves">
+                        <option value="false" ${!item.keepResourcesBetweenWaves ? 'selected' : ''}>Nao (Restaurar a cada onda)</option>
+                        <option value="true" ${item.keepResourcesBetweenWaves ? 'selected' : ''}>Sim (Sobrevivencia continua)</option>
                     </select>
                 </div>
                 <div class="field full">
@@ -231,18 +278,11 @@ function renderForm() {
                     <div style="padding:8px 10px;background:#f9fafb;border:1px solid #d4d8df;border-radius:4px;">${enemyCheckboxes || 'Nenhum inimigo cadastrado.'}</div>
                 </div>
                 <div class="field"><label>BOTS FIXOS (0 = usar config Arena)</label><input type="number" step="1" min="0" max="10" name="botCount" value="${item.botCount || 0}"></div>
-                <div class="field"><label>META DE ABATES / ROUNDS (0 = infinito)</label><input type="number" step="1" min="0" name="scoreLimit" value="${item.scoreLimit ?? 0}"></div>
-                <div class="field"><label>TEMPO DE RESPAWN (seg, Deathmatch)</label><input type="number" step="0.2" min="0.4" name="respawnDelay" value="${item.respawnDelay || 2.0}"></div>
+                <div class="field"><label>META DE PONTOS (0 = infinito)</label><input type="number" step="1" min="0" name="scoreLimit" value="${item.scoreLimit ?? 0}"></div>
+                <div class="field"><label>TEMPO DE RESPAWN (seg)</label><input type="number" step="0.2" min="0.4" name="respawnDelay" value="${item.respawnDelay || 2.0}"></div>
                 <div class="field"><label>HP MAXIMO DO JOGADOR</label><input type="number" step="5" min="10" name="playerMaxHp" value="${item.playerMaxHp ?? 100}"></div>
-                <div class="field"><label>BASE INICIAL DE ONDA (Horda)</label><input type="number" step="1" min="1" name="waveBaseCount" value="${item.waveBaseCount ?? 2}"></div>
-                <div class="field"><label>LIMITE MAXIMO POR ONDA (Horda)</label><input type="number" step="1" min="1" max="20" name="waveMaxCount" value="${item.waveMaxCount ?? 10}"></div>
-                <div class="field">
-                    <label>MANTER HP/MUNICAO ENTRE ONDAS</label>
-                    <select name="keepResourcesBetweenWaves">
-                        <option value="false" ${!item.keepResourcesBetweenWaves ? 'selected' : ''}>Nao (Restaurar a cada onda)</option>
-                        <option value="true" ${item.keepResourcesBetweenWaves ? 'selected' : ''}>Sim (Sobrevivencia hardcore)</option>
-                    </select>
-                </div>
+                <div class="field"><label>BASE INICIAL DE ONDA</label><input type="number" step="1" min="1" name="waveBaseCount" value="${item.waveBaseCount ?? 2}"></div>
+                <div class="field"><label>LIMITE MAXIMO POR ONDA</label><input type="number" step="1" min="1" max="20" name="waveMaxCount" value="${item.waveMaxCount ?? 10}"></div>
             </div>
         `;
     } else {
@@ -575,6 +615,11 @@ document.getElementById('btn-save-item').addEventListener('click', () => {
         item.description = String(fd.get('description') || '').trim();
         item.badge = String(fd.get('badge') || 'CUSTOM').trim();
         item.ruleset = (rs === 'horde' || rs === 'deathmatch') ? rs : 'elimination';
+        item.enemyRespawn = fd.get('enemyRespawn') === 'individual' ? 'individual' : 'none';
+        item.onAllEnemiesDead = fd.get('onAllEnemiesDead') === 'next_wave_inplace' ? 'next_wave_inplace' : 'reset_round';
+        item.playerRespawn = fd.get('playerRespawn') === 'timed' ? 'timed' : 'round_reset';
+        item.scoreMode = fd.get('scoreMode') === 'per_kill' ? 'per_kill' : 'per_round';
+        item.waveProgression = fd.get('waveProgression') === 'true';
         item.enemyIds = fd.getAll('enemyIds').map((v) => String(v));
         item.botCount = rawBotCount > 0 ? rawBotCount : null;
         item.scoreLimit = Math.max(0, parseNum(fd.get('scoreLimit'), 0, true));

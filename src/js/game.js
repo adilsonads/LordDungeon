@@ -113,7 +113,8 @@ const player = {
     jumpBufferTimer: 0,
     sensitivity: 0.0022,
     currentFov: 75,
-    isAiming: false
+    isAiming: false,
+    stepTimer: 0
 };
 
 /**
@@ -870,6 +871,25 @@ function respawnPlayer() {
     updateHUD();
 }
 
+function advanceWaveInPlace() {
+    match.wave++;
+    const modeCfg = (typeof RulesetRunner !== 'undefined' && RulesetRunner.modeCfg) ? RulesetRunner.modeCfg : null;
+    const keepResources = !!(modeCfg && modeCfg.keepResourcesBetweenWaves);
+    const maxHp = (modeCfg && Number(modeCfg.playerMaxHp) > 0) ? Number(modeCfg.playerMaxHp) : 100;
+    if (!keepResources) {
+        player.hp = maxHp;
+        applyLoadoutFromGameData();
+    }
+    if (typeof spawnAllBots === 'function' && typeof RulesetRunner !== 'undefined') {
+        const customList = RulesetRunner.buildSpawnList();
+        spawnAllBots(customList);
+    }
+    updateHUD();
+    if (typeof GameEvents !== 'undefined') {
+        GameEvents.emit('round:started', { mode: match.mode, wave: match.wave });
+    }
+}
+
 /**
  * Reinicia o estado do jogador, slots de armas, pools visuais e inimigos para um novo round.
  */
@@ -891,6 +911,7 @@ function resetRound() {
             getConfiguredBotCount: () => (typeof botConfig !== 'undefined' ? botConfig.count : 1),
             updateHUD,
             respawnPlayer,
+            advanceWaveInPlace,
             respawnBot: (idx) => {
                 if (typeof respawnSingleBot === 'function') respawnSingleBot(idx);
                 updateHUD();
@@ -1070,8 +1091,9 @@ function shoot() {
     const moveRatio = Math.min(1.0, horizSpeed / player.speed);
     const moveInaccuracy = moveRatio * 0.035;
     const airInaccuracy = !player.isGrounded ? 0.075 : 0;
+    const crouchSpreadFactor = inputFrame.crouch ? 0.55 : 1.0;
     const adsSpreadFactor = 1.0 - weaponAnim.adsBlend * (1.0 - weapon.adsSpreadMult);
-    const totalSpread = (weaponAnim.spread + moveInaccuracy + airInaccuracy) * adsSpreadFactor;
+    const totalSpread = (weaponAnim.spread + moveInaccuracy + airInaccuracy) * crouchSpreadFactor * adsSpreadFactor;
 
     const totalPitch = player.pitch + weaponAnim.recoilPitch;
     const rox = player.x;
@@ -1204,8 +1226,9 @@ function shoot() {
         }
     }
 
-    weaponAnim.recoilPitch = Math.min(0.22, weaponAnim.recoilPitch + weapon.recoilPitchStep);
-    weaponAnim.spread = Math.min(weapon.maxSpread, weaponAnim.spread + weapon.spreadPerShot);
+    const recoilControl = (inputFrame.crouch ? 0.78 : 1.0) * (1.0 - weaponAnim.adsBlend * 0.25);
+    weaponAnim.recoilPitch = Math.min(0.22, weaponAnim.recoilPitch + weapon.recoilPitchStep * recoilControl);
+    weaponAnim.spread = Math.min(weapon.maxSpread, weaponAnim.spread + weapon.spreadPerShot * crouchSpreadFactor * adsSpreadFactor);
 
     if (anyHit) {
         showHitmarker();
@@ -1314,6 +1337,17 @@ function updateFixedPhysics(dt) {
     if (player.isGrounded && currentHorizSpeed > 0.5) {
         weaponAnim.bobTimer += dt * (isCrouching ? 7 : 12) * (currentHorizSpeed / player.speed);
     }
+    if (player.isGrounded && !isCrouching && currentHorizSpeed > 1.2) {
+        player.stepTimer -= dt;
+        if (player.stepTimer <= 0) {
+            player.stepTimer = Math.max(0.26, 3.1 / currentHorizSpeed);
+            if (typeof AudioEngine !== 'undefined' && AudioEngine.playFootstep) {
+                AudioEngine.playFootstep(0.14, false);
+            }
+        }
+    } else {
+        player.stepTimer = 0.06;
+    }
     if (player.isGrounded && !isCrouching && currentHorizSpeed > 6.5) {
         if (typeof alertAllBotsNoise === 'function') {
             alertAllBotsNoise(player.x, player.z, 6.5);
@@ -1393,7 +1427,9 @@ function updateFixedPhysics(dt) {
     const moveSpread = Math.min(8, (currentHorizSpeed / player.speed) * 8);
     const airSpread = !player.isGrounded ? 12 : 0;
     const shootSpread = weaponAnim.spread * 280;
-    const gap = Math.round(4 + moveSpread + airSpread + shootSpread);
+    const visCrouch = isCrouching ? 0.65 : 1.0;
+    const visAds = 1.0 - weaponAnim.adsBlend * (1.0 - weapon.adsSpreadMult);
+    const gap = Math.max(2, Math.round((4 + moveSpread + airSpread + shootSpread) * visCrouch * visAds));
     if (gap !== lastGap) {
         lastGap = gap;
         if (chTop) chTop.style.transform = 'translateY(' + (-gap + 4) + 'px)';
