@@ -4,7 +4,7 @@
  * armas (`weapons.json`) e inimigos (`enemies.json`) com sincronizacao imediata.
  */
 
-/** @type {'weapons'|'enemies'} Aba ativa no editor. */
+/** @type {'weapons'|'enemies'|'modes'|'maps'} Aba ativa no editor. */
 let currentTab = 'weapons';
 
 /** @type {number} Indice do registro selecionado na lista lateral. */
@@ -15,6 +15,15 @@ const formEl = document.getElementById('editor-form');
 const sidebarTitleEl = document.getElementById('sidebar-title');
 const editorTitleEl = document.getElementById('editor-title');
 const toastEl = document.getElementById('toast');
+const mapEditorPanelEl = document.getElementById('map-editor-panel');
+const mapCanvasEl = document.getElementById('map-canvas');
+const mapToolSelectEl = document.getElementById('map-tool-select');
+const mapBlockColorEl = document.getElementById('map-block-color');
+const mapBlockYEl = document.getElementById('map-block-y');
+const btnTestMapEl = document.getElementById('btn-test-map');
+
+let mapDragStart = null;
+let mapDragCurrent = null;
 
 /** @type {number|null} Timer do toast atual. */
 let toastTimeout = null;
@@ -64,7 +73,10 @@ function parseNum(raw, fallback, isInt = false) {
  * @returns {Array<WeaponData|EnemyData>} Lista de registros.
  */
 function getActiveList() {
-    return currentTab === 'weapons' ? GameData.weapons : GameData.enemies;
+    if (currentTab === 'weapons') return GameData.weapons;
+    if (currentTab === 'enemies') return GameData.enemies;
+    if (currentTab === 'modes') return GameData.modes;
+    return GameData.maps;
 }
 
 /**
@@ -72,16 +84,27 @@ function getActiveList() {
  */
 function renderList() {
     const list = getActiveList();
-    sidebarTitleEl.textContent = currentTab === 'weapons' ? 'ARMAS CADASTRADAS' : 'INIMIGOS & ZUMBIS';
+    if (currentTab === 'weapons') sidebarTitleEl.textContent = 'ARMAS CADASTRADAS';
+    else if (currentTab === 'enemies') sidebarTitleEl.textContent = 'INIMIGOS & ZUMBIS';
+    else if (currentTab === 'modes') sidebarTitleEl.textContent = 'MODOS DE JOGO';
+    else sidebarTitleEl.textContent = 'MAPAS DA ARENA';
     itemListEl.innerHTML = '';
 
     list.forEach((item, idx) => {
         const div = document.createElement('div');
         div.className = 'list-item' + (idx === selectedIndex ? ' active' : '');
         const slotTag = item.category === 'secondary' ? 'SECUNDÁRIA' : 'PRIMÁRIA';
-        const sub = currentTab === 'weapons'
-            ? `${slotTag} • ${(item.fireMode || 'auto').toUpperCase()} • Dano: ${item.damageBody}/${item.damageHead} • Pente: ${item.magSize}`
-            : `${item.aiType === 'melee_rush' ? 'ZUMBI / MELEE' : 'TATICO / RANGED'} • HP: ${item.hp} • Vel: ${item.speed}`;
+        let sub = '';
+        if (currentTab === 'weapons') {
+            sub = `${slotTag} • ${(item.fireMode || 'auto').toUpperCase()} • Dano: ${item.damageBody}/${item.damageHead} • Pente: ${item.magSize}`;
+        } else if (currentTab === 'enemies') {
+            sub = `${item.aiType === 'melee_rush' ? 'ZUMBI / MELEE' : 'TATICO / RANGED'} • HP: ${item.hp} • Vel: ${item.speed}`;
+        } else if (currentTab === 'modes') {
+            sub = `${(item.ruleset || 'elimination').toUpperCase()} • Meta: ${item.scoreLimit || '∞'} • HP: ${item.playerMaxHp || 100}`;
+        } else {
+            const boxCount = Array.isArray(item.boxes) ? item.boxes.length : 0;
+            sub = `${item.size || 44}x${item.size || 44}m • ${boxCount} blocos • Modo: ${item.defaultModeId || 'duel'}`;
+        }
         div.innerHTML = `<strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(sub)}</span>`;
         div.addEventListener('click', () => {
             selectedIndex = idx;
@@ -96,6 +119,9 @@ function renderList() {
  * Renderiza o formulario de edicao correspondente ao item selecionado.
  */
 function renderForm() {
+    if (mapEditorPanelEl) {
+        mapEditorPanelEl.style.display = currentTab === 'maps' ? 'block' : 'none';
+    }
     const list = getActiveList();
     if (list.length === 0) {
         formEl.innerHTML = '<p style="margin-top:16px;color:#6c737d;">Nenhum item. Clique em + NOVO.</p>';
@@ -148,7 +174,7 @@ function renderForm() {
                 <div class="field"><label>COR DA MIRA / TRACADOR</label><input type="color" name="colorSight" value="${hexSight}" style="height:38px;padding:2px;"></div>
             </div>
         `;
-    } else {
+    } else if (currentTab === 'enemies') {
         const eColors = item.colors || {};
         const eScale = item.scale || { width: 1.0, height: 1.0 };
         const hexMain = rgbToHex(eColors.main || [1.0, 0.1, 0.1]);
@@ -178,7 +204,257 @@ function renderForm() {
                 <div class="field"><label>COR DO VISOR / OLHOS</label><input type="color" name="colorVisor" value="${hexVisor}" style="height:38px;padding:2px;"></div>
             </div>
         `;
+    } else if (currentTab === 'modes') {
+        const rs = item.ruleset || 'elimination';
+        const selectedEnemies = Array.isArray(item.enemyIds) ? item.enemyIds : [];
+        const enemyCheckboxes = (GameData.enemies || []).map((en) => {
+            const checked = selectedEnemies.includes(en.id) ? 'checked' : '';
+            return `<label style="display:inline-flex;align-items:center;gap:6px;margin-right:14px;font-weight:700;font-size:12px;"><input type="checkbox" name="enemyIds" value="${escapeHtml(en.id)}" ${checked}> ${escapeHtml(en.name)}</label>`;
+        }).join('');
+
+        formEl.innerHTML = `
+            <div class="form-grid">
+                <div class="field"><label>ID UNICO</label><input name="id" value="${escapeHtml(item.id)}" required></div>
+                <div class="field"><label>NOME DO MODO</label><input name="name" value="${escapeHtml(item.name)}" required></div>
+                <div class="field full"><label>DESCRICAO NO LOBBY</label><input name="description" value="${escapeHtml(item.description || '')}"></div>
+                <div class="field"><label>ETIQUETA (BADGE)</label><input name="badge" value="${escapeHtml(item.badge || 'CUSTOM')}"></div>
+                <div class="field">
+                    <label>MOTOR DE REGRAS (Ruleset)</label>
+                    <select name="ruleset">
+                        <option value="elimination" ${rs === 'elimination' ? 'selected' : ''}>Eliminacao por Round (Duelo)</option>
+                        <option value="horde" ${rs === 'horde' ? 'selected' : ''}>Horda por Ondas (Sobrevivencia)</option>
+                        <option value="deathmatch" ${rs === 'deathmatch' ? 'selected' : ''}>Mata-Mata Continuo (Respawn)</option>
+                    </select>
+                </div>
+                <div class="field full">
+                    <label>INIMIGOS PERMITIDOS NO MODO</label>
+                    <div style="padding:8px 10px;background:#f9fafb;border:1px solid #d4d8df;border-radius:4px;">${enemyCheckboxes || 'Nenhum inimigo cadastrado.'}</div>
+                </div>
+                <div class="field"><label>BOTS FIXOS (0 = usar config Arena)</label><input type="number" step="1" min="0" max="10" name="botCount" value="${item.botCount || 0}"></div>
+                <div class="field"><label>META DE ABATES / ROUNDS (0 = infinito)</label><input type="number" step="1" min="0" name="scoreLimit" value="${item.scoreLimit ?? 0}"></div>
+                <div class="field"><label>TEMPO DE RESPAWN (seg, Deathmatch)</label><input type="number" step="0.2" min="0.4" name="respawnDelay" value="${item.respawnDelay || 2.0}"></div>
+                <div class="field"><label>HP MAXIMO DO JOGADOR</label><input type="number" step="5" min="10" name="playerMaxHp" value="${item.playerMaxHp ?? 100}"></div>
+                <div class="field"><label>BASE INICIAL DE ONDA (Horda)</label><input type="number" step="1" min="1" name="waveBaseCount" value="${item.waveBaseCount ?? 2}"></div>
+                <div class="field"><label>LIMITE MAXIMO POR ONDA (Horda)</label><input type="number" step="1" min="1" max="20" name="waveMaxCount" value="${item.waveMaxCount ?? 10}"></div>
+                <div class="field">
+                    <label>MANTER HP/MUNICAO ENTRE ONDAS</label>
+                    <select name="keepResourcesBetweenWaves">
+                        <option value="false" ${!item.keepResourcesBetweenWaves ? 'selected' : ''}>Nao (Restaurar a cada onda)</option>
+                        <option value="true" ${item.keepResourcesBetweenWaves ? 'selected' : ''}>Sim (Sobrevivencia hardcore)</option>
+                    </select>
+                </div>
+            </div>
+        `;
+    } else {
+        const modeOptions = (GameData.modes || []).map((m) =>
+            `<option value="${escapeHtml(m.id)}" ${item.defaultModeId === m.id ? 'selected' : ''}>${escapeHtml(m.name)}</option>`
+        ).join('');
+        const sup = Array.isArray(item.supportedModes) ? item.supportedModes : [];
+        const ov = item.ruleOverrides || {};
+        const supCheckboxes = (GameData.modes || []).map((m) => {
+            const checked = sup.includes(m.id) ? 'checked' : '';
+            return `<label style="display:inline-flex;align-items:center;gap:6px;margin-right:14px;font-weight:700;font-size:12px;"><input type="checkbox" name="supportedModes" value="${escapeHtml(m.id)}" ${checked}> ${escapeHtml(m.name)}</label>`;
+        }).join('');
+
+        formEl.innerHTML = `
+            <div class="form-grid">
+                <div class="field"><label>ID UNICO DO MAPA</label><input name="id" value="${escapeHtml(item.id)}" required></div>
+                <div class="field"><label>NOME DO MAPA</label><input name="name" value="${escapeHtml(item.name)}" required></div>
+                <div class="field full"><label>DESCRICAO</label><input name="description" value="${escapeHtml(item.description || '')}"></div>
+                <div class="field"><label>TAMANHO DA ARENA (metros, 24..100)</label><input type="number" step="2" min="24" max="100" name="size" value="${item.size || 44}"></div>
+                <div class="field"><label>MODO PADRAO VINCULADO</label><select name="defaultModeId">${modeOptions}</select></div>
+                <div class="field"><label>OVERRIDE HP JOGADOR (0 = padrão)</label><input type="number" step="5" min="0" name="overridePlayerMaxHp" value="${ov.playerMaxHp || 0}"></div>
+                <div class="field"><label>OVERRIDE META PONTOS (0 = padrão)</label><input type="number" step="1" min="0" name="overrideScoreLimit" value="${ov.scoreLimit || 0}"></div>
+                <div class="field"><label>OVERRIDE QTD. BOTS (0 = padrão)</label><input type="number" step="1" min="0" max="10" name="overrideBotCount" value="${ov.botCount || 0}"></div>
+                <div class="field full">
+                    <label>MODOS COMPATIVEIS</label>
+                    <div style="padding:8px 10px;background:#f9fafb;border:1px solid #d4d8df;border-radius:4px;">${supCheckboxes || 'Nenhum modo.'}</div>
+                </div>
+            </div>
+        `;
+        renderMapCanvas();
     }
+}
+
+/**
+ * Desenha a planta baixa 2D do mapa selecionado no `<canvas id="map-canvas">`.
+ */
+function renderMapCanvas() {
+    if (!mapCanvasEl || currentTab !== 'maps') return;
+    const list = GameData.maps || [];
+    const mapObj = list[selectedIndex];
+    if (!mapObj) return;
+    const ctx = mapCanvasEl.getContext('2d');
+    if (!ctx) return;
+
+    const W = mapCanvasEl.width;
+    const H = mapCanvasEl.height;
+    const size = Math.max(24, Number(mapObj.size) || 44);
+    const half = size * 0.5;
+    const toPxX = (wx) => ((wx + half) / size) * W;
+    const toPxZ = (wz) => ((wz + half) / size) * H;
+    const scale = W / size;
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#f4f6f8';
+    ctx.fillRect(0, 0, W, H);
+
+    // Grade de 2m
+    ctx.strokeStyle = 'rgba(17, 19, 21, 0.08)';
+    ctx.lineWidth = 1;
+    for (let g = -half; g <= half; g += 2) {
+        const px = toPxX(g);
+        const pz = toPxZ(g);
+        ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, H); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, pz); ctx.lineTo(W, pz); ctx.stroke();
+    }
+
+    // Blocos
+    const boxes = Array.isArray(mapObj.boxes) ? mapObj.boxes : [];
+    boxes.forEach((b) => {
+        const col = Array.isArray(b.color) ? rgbToHex(b.color) : '#cfd4dc';
+        ctx.fillStyle = col;
+        ctx.strokeStyle = '#111315';
+        ctx.lineWidth = 1.5;
+        const rx = toPxX(b.x - b.w * 0.5);
+        const rz = toPxZ(b.z - b.d * 0.5);
+        const rw = b.w * scale;
+        const rd = b.d * scale;
+        ctx.fillRect(rx, rz, rw, rd);
+        ctx.strokeRect(rx, rz, rw, rd);
+    });
+
+    // Preview do bloco sendo arrastado
+    if (mapDragStart && mapDragCurrent) {
+        const minX = Math.min(mapDragStart.x, mapDragCurrent.x);
+        const maxX = Math.max(mapDragStart.x, mapDragCurrent.x);
+        const minZ = Math.min(mapDragStart.z, mapDragCurrent.z);
+        const maxZ = Math.max(mapDragStart.z, mapDragCurrent.z);
+        ctx.fillStyle = 'rgba(255, 30, 30, 0.25)';
+        ctx.strokeStyle = '#ff1e1e';
+        ctx.fillRect(toPxX(minX), toPxZ(minZ), (maxX - minX) * scale, (maxZ - minZ) * scale);
+        ctx.strokeRect(toPxX(minX), toPxZ(minZ), (maxX - minX) * scale, (maxZ - minZ) * scale);
+    }
+
+    // Marcadores / Zonas
+    const markers = Array.isArray(mapObj.markers) ? mapObj.markers : [];
+    markers.forEach((m) => {
+        const mx = toPxX(m.x);
+        const mz = toPxZ(m.z);
+        ctx.beginPath();
+        ctx.arc(mx, mz, (Number(m.radius) || 1.5) * scale, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+        ctx.fill();
+        ctx.strokeStyle = '#d97706';
+        ctx.stroke();
+    });
+
+    // Spawns
+    const drawSpawns = (arr, color) => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach((sp) => {
+            ctx.beginPath();
+            ctx.arc(toPxX(sp.x), toPxZ(sp.z), 6, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+        });
+    };
+    if (mapObj.spawns) {
+        drawSpawns(mapObj.spawns.blue, '#2563eb');
+        drawSpawns(mapObj.spawns.red, '#ff1e1e');
+    }
+}
+
+if (mapCanvasEl) {
+    const getWorldCoord = (e) => {
+        const mapObj = (GameData.maps || [])[selectedIndex];
+        const size = Math.max(24, Number(mapObj && mapObj.size) || 44);
+        const half = size * 0.5;
+        const rect = mapCanvasEl.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / rect.width;
+        const nz = (e.clientY - rect.top) / rect.height;
+        const snap = (v) => Math.round(v * 2) / 2;
+        return {
+            x: snap(nx * size - half),
+            z: snap(nz * size - half)
+        };
+    };
+
+    mapCanvasEl.addEventListener('mousedown', (e) => {
+        if (currentTab !== 'maps') return;
+        const mapObj = (GameData.maps || [])[selectedIndex];
+        if (!mapObj) return;
+        const tool = mapToolSelectEl ? mapToolSelectEl.value : 'block_low';
+        const pt = getWorldCoord(e);
+
+        if (tool.startsWith('block_')) {
+            mapDragStart = pt;
+            mapDragCurrent = pt;
+            renderMapCanvas();
+            return;
+        }
+
+        if (!mapObj.spawns) mapObj.spawns = { blue: [], red: [] };
+        if (!Array.isArray(mapObj.markers)) mapObj.markers = [];
+        if (!Array.isArray(mapObj.boxes)) mapObj.boxes = [];
+
+        if (tool === 'spawn_blue') {
+            mapObj.spawns.blue.push({ x: pt.x, z: pt.z, yaw: 0 });
+        } else if (tool === 'spawn_red') {
+            mapObj.spawns.red.push({ x: pt.x, z: pt.z, yaw: Math.PI });
+        } else if (tool === 'marker_zone') {
+            mapObj.markers.push({ id: 'zone_' + Date.now(), type: 'capture_zone', x: pt.x, y: 0, z: pt.z, radius: 2.0 });
+        } else if (tool === 'erase') {
+            mapObj.boxes = mapObj.boxes.filter((b) => !(Math.abs(pt.x - b.x) <= b.w * 0.5 + 0.3 && Math.abs(pt.z - b.z) <= b.d * 0.5 + 0.3));
+            mapObj.markers = mapObj.markers.filter((m) => Math.hypot(pt.x - m.x, pt.z - m.z) > (m.radius || 1.5));
+            mapObj.spawns.blue = mapObj.spawns.blue.filter((s) => Math.hypot(pt.x - s.x, pt.z - s.z) > 1.2);
+            mapObj.spawns.red = mapObj.spawns.red.filter((s) => Math.hypot(pt.x - s.x, pt.z - s.z) > 1.2);
+        }
+        GameData.saveMaps(GameData.maps);
+        renderList();
+        renderMapCanvas();
+    });
+
+    mapCanvasEl.addEventListener('mousemove', (e) => {
+        if (!mapDragStart) return;
+        mapDragCurrent = getWorldCoord(e);
+        renderMapCanvas();
+    });
+
+    window.addEventListener('mouseup', () => {
+        if (!mapDragStart || !mapDragCurrent) return;
+        const mapObj = (GameData.maps || [])[selectedIndex];
+        const tool = mapToolSelectEl ? mapToolSelectEl.value : 'block_low';
+        if (mapObj && tool.startsWith('block_')) {
+            const w = Math.max(1.0, Math.abs(mapDragCurrent.x - mapDragStart.x));
+            const d = Math.max(1.0, Math.abs(mapDragCurrent.z - mapDragStart.z));
+            const cx = (mapDragStart.x + mapDragCurrent.x) * 0.5;
+            const cz = (mapDragStart.z + mapDragCurrent.z) * 0.5;
+            const h = tool === 'block_high' ? 3.2 : (tool === 'block_step' ? 0.3 : 1.3);
+            const baseY = parseNum(mapBlockYEl ? mapBlockYEl.value : 0, 0);
+            const col = hexToRgb((mapBlockColorEl && mapBlockColorEl.value) || '#cfd4dc');
+            if (!Array.isArray(mapObj.boxes)) mapObj.boxes = [];
+            mapObj.boxes.push({ x: cx, y: baseY + h * 0.5, z: cz, w, h, d, color: col });
+            GameData.saveMaps(GameData.maps);
+            renderList();
+        }
+        mapDragStart = null;
+        mapDragCurrent = null;
+        renderMapCanvas();
+    });
+}
+
+if (btnTestMapEl) {
+    btnTestMapEl.addEventListener('click', () => {
+        const mapObj = (GameData.maps || [])[selectedIndex];
+        if (!mapObj) return;
+        GameData.saveMaps(GameData.maps);
+        GameData.setSelectedMap(mapObj.id);
+        const mode = mapObj.defaultModeId || GameData.gameMode || 'duel';
+        window.location.href = `game.html?map=${encodeURIComponent(mapObj.id)}&mode=${encodeURIComponent(mode)}`;
+    });
 }
 
 /**
@@ -267,7 +543,7 @@ document.getElementById('btn-save-item').addEventListener('click', () => {
             accuracy: Math.min(100, Math.max(15, Math.round((0.08 - item.spreadBase) * 1250)))
         };
         GameData.saveWeapons(list);
-    } else {
+    } else if (currentTab === 'enemies') {
         item.id = newId;
         item.name = newName;
         item.description = String(fd.get('description') || '').trim();
@@ -291,6 +567,39 @@ document.getElementById('btn-save-item').addEventListener('click', () => {
             visor: visorRgb
         };
         GameData.saveEnemies(list);
+    } else if (currentTab === 'modes') {
+        const rs = fd.get('ruleset');
+        const rawBotCount = parseNum(fd.get('botCount'), 0, true);
+        item.id = newId;
+        item.name = newName;
+        item.description = String(fd.get('description') || '').trim();
+        item.badge = String(fd.get('badge') || 'CUSTOM').trim();
+        item.ruleset = (rs === 'horde' || rs === 'deathmatch') ? rs : 'elimination';
+        item.enemyIds = fd.getAll('enemyIds').map((v) => String(v));
+        item.botCount = rawBotCount > 0 ? rawBotCount : null;
+        item.scoreLimit = Math.max(0, parseNum(fd.get('scoreLimit'), 0, true));
+        item.respawnDelay = Math.max(0.4, parseNum(fd.get('respawnDelay'), 2.0));
+        item.playerMaxHp = Math.max(10, parseNum(fd.get('playerMaxHp'), 100, true));
+        item.waveBaseCount = Math.max(1, parseNum(fd.get('waveBaseCount'), 2, true));
+        item.waveMaxCount = Math.max(item.waveBaseCount, parseNum(fd.get('waveMaxCount'), 10, true));
+        item.keepResourcesBetweenWaves = fd.get('keepResourcesBetweenWaves') === 'true';
+        GameData.saveModes(list);
+    } else {
+        item.id = newId;
+        item.name = newName;
+        item.description = String(fd.get('description') || '').trim();
+        item.size = Math.max(24, Math.min(100, parseNum(fd.get('size'), 44, true)));
+        item.defaultModeId = String(fd.get('defaultModeId') || 'duel');
+        item.supportedModes = fd.getAll('supportedModes').map((v) => String(v));
+        const ovHp = parseNum(fd.get('overridePlayerMaxHp'), 0, true);
+        const ovScore = parseNum(fd.get('overrideScoreLimit'), 0, true);
+        const ovBots = parseNum(fd.get('overrideBotCount'), 0, true);
+        const overrides = {};
+        if (ovHp > 0) overrides.playerMaxHp = ovHp;
+        if (ovScore > 0) overrides.scoreLimit = ovScore;
+        if (ovBots > 0) overrides.botCount = ovBots;
+        item.ruleOverrides = Object.keys(overrides).length > 0 ? overrides : undefined;
+        GameData.saveMaps(list);
     }
     renderList();
     renderForm();
@@ -321,7 +630,7 @@ document.getElementById('btn-new-item').addEventListener('click', () => {
             colors: { primary: [0.1, 0.1, 0.12], accent: [0.3, 0.3, 0.34], sight: [1.0, 0.1, 0.1] }
         });
         GameData.saveWeapons(list);
-    } else {
+    } else if (currentTab === 'enemies') {
         list.push({
             id: 'custom_zombie_' + Date.now(),
             name: 'ZUMBI MUTANTE',
@@ -338,6 +647,41 @@ document.getElementById('btn-new-item').addEventListener('click', () => {
             colors: { main: [0.2, 0.6, 0.3], dark: [0.1, 0.35, 0.18], visor: [1.0, 0.1, 0.1] }
         });
         GameData.saveEnemies(list);
+    } else if (currentTab === 'modes') {
+        const defaultEnemyId = (GameData.enemies && GameData.enemies[0]) ? GameData.enemies[0].id : 'tactical_soldier';
+        list.push({
+            id: 'custom_mode_' + Date.now(),
+            name: 'NOVO MODO CUSTOM',
+            badge: 'CUSTOM',
+            description: 'Modo criado no Estudio de Dados.',
+            ruleset: 'deathmatch',
+            enemyIds: [defaultEnemyId],
+            botCount: 3,
+            scoreLimit: 10,
+            respawnDelay: 2.0,
+            keepResourcesBetweenWaves: false,
+            waveBaseCount: 2,
+            waveMaxCount: 10,
+            playerMaxHp: 100
+        });
+        GameData.saveModes(list);
+    } else {
+        list.push({
+            id: 'custom_map_' + Date.now(),
+            name: 'NOVO MAPA CUSTOM',
+            description: 'Mapa criado no Criador de Mapas.',
+            size: 44,
+            height: 22,
+            defaultModeId: 'duel',
+            supportedModes: ['duel', 'horde', 'deathmatch'],
+            spawns: {
+                blue: [{ x: 0, z: 18, yaw: 0 }],
+                red: [{ x: 0, z: -18, yaw: Math.PI }]
+            },
+            markers: [],
+            boxes: []
+        });
+        GameData.saveMaps(list);
     }
     selectedIndex = list.length - 1;
     renderList();
@@ -353,7 +697,9 @@ document.getElementById('btn-delete-item').addEventListener('click', () => {
     list.splice(selectedIndex, 1);
     selectedIndex = 0;
     if (currentTab === 'weapons') GameData.saveWeapons(list);
-    else GameData.saveEnemies(list);
+    else if (currentTab === 'enemies') GameData.saveEnemies(list);
+    else if (currentTab === 'modes') GameData.saveModes(list);
+    else GameData.saveMaps(list);
     renderList();
     renderForm();
     showToast('Registro removido.');
@@ -367,7 +713,10 @@ document.getElementById('btn-reset-defaults').addEventListener('click', async ()
 });
 document.getElementById('btn-export-json').addEventListener('click', () => {
     const data = getActiveList();
-    const fileName = currentTab === 'weapons' ? 'weapons.json' : 'enemies.json';
+    let fileName = 'weapons.json';
+    if (currentTab === 'enemies') fileName = 'enemies.json';
+    else if (currentTab === 'modes') fileName = 'modes.json';
+    else if (currentTab === 'maps') fileName = 'maps.json';
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

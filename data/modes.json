@@ -1,0 +1,54 @@
+[
+  {
+    "id": "duel",
+    "name": "DUELO TÁTICO (BOTS)",
+    "badge": "ATIVO",
+    "description": "Combate contra IA tática com cobertura e flanqueamento",
+    "ruleset": "elimination",
+    "enemyIds": [
+      "tactical_soldier"
+    ],
+    "botCount": null,
+    "scoreLimit": 0,
+    "respawnDelay": 0,
+    "keepResourcesBetweenWaves": false,
+    "waveBaseCount": 2,
+    "waveMaxCount": 10,
+    "playerMaxHp": 100
+  },
+  {
+    "id": "horde",
+    "name": "MODO HORDA // ZUMBIS",
+    "badge": "NOVO",
+    "description": "Sobreviva a ondas crescentes de monstros e chefes",
+    "ruleset": "horde",
+    "enemyIds": [
+      "zombie_runner",
+      "zombie_tank"
+    ],
+    "botCount": null,
+    "scoreLimit": 0,
+    "respawnDelay": 0,
+    "keepResourcesBetweenWaves": false,
+    "waveBaseCount": 2,
+    "waveMaxCount": 10,
+    "playerMaxHp": 100
+  },
+  {
+    "id": "deathmatch",
+    "name": "MATA-MATA (RESPAWN)",
+    "badge": "ARCADE",
+    "description": "Ação contínua com respawn automático até atingir a meta de abates",
+    "ruleset": "deathmatch",
+    "enemyIds": [
+      "tactical_soldier"
+    ],
+    "botCount": 3,
+    "scoreLimit": 15,
+    "respawnDelay": 2.0,
+    "keepResourcesBetweenWaves": false,
+    "waveBaseCount": 2,
+    "waveMaxCount": 10,
+    "playerMaxHp": 100
+  }
+]

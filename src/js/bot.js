@@ -122,6 +122,11 @@ function getEnemyTemplatesPool() {
             const specific = GameData.getEnemyById(botConfig.enemyId);
             if (specific) return [specific];
         }
+        if (typeof Rulesets !== 'undefined' && typeof GameData.getActiveMode === 'function') {
+            const activeMode = GameData.getActiveMode();
+            const resolved = Rulesets.resolveEnemyPool(activeMode);
+            if (resolved.length > 0) return resolved;
+        }
         const mode = GameData.gameMode || localStorage.getItem('arena_tatica_mode') || 'duel';
         if (mode === 'horde') {
             const meleeEnemies = GameData.enemies.filter((e) => e.aiType === 'melee_rush');
@@ -209,6 +214,9 @@ function createBotInstance(index, spawnX, spawnZ, template) {
 
     const b = {
         id: index,
+        team: tpl.team || 'red',
+        targetEntity: null,
+        objectivePos: null,
         templateId: tpl.id || 'tactical_soldier',
         name: tpl.name || 'Soldado Tatico',
         aiType: aiType,
@@ -307,34 +315,112 @@ function createBotInstance(index, spawnX, spawnZ, template) {
 function spawnAllBots(customList) {
     bots = [];
     const pool = getEnemyTemplatesPool();
+    const spawnSlots = (typeof getMapSpawns === 'function') ? getMapSpawns('red') : BOT_SPAWN_SLOTS;
 
     if (Array.isArray(customList) && customList.length > 0) {
         for (let i = 0; i < customList.length; i++) {
-            const slot = BOT_SPAWN_SLOTS[i % BOT_SPAWN_SLOTS.length];
-            const jitterX = i >= BOT_SPAWN_SLOTS.length ? (Math.random() - 0.5) * 4.0 : 0;
-            const jitterZ = i >= BOT_SPAWN_SLOTS.length ? (Math.random() - 0.5) * 3.0 : 0;
-            bots.push(createBotInstance(i, slot.x + jitterX, slot.z + jitterZ, customList[i]));
+            const slot = spawnSlots[i % spawnSlots.length];
+            const jitterX = i >= spawnSlots.length ? (Math.random() - 0.5) * 4.0 : 0;
+            const jitterZ = i >= spawnSlots.length ? (Math.random() - 0.5) * 3.0 : 0;
+            const inst = createBotInstance(i, slot.x + jitterX, slot.z + jitterZ, customList[i]);
+            if (typeof slot.yaw === 'number') inst.yaw = slot.yaw;
+            bots.push(inst);
         }
         return;
     }
 
-    const total = Math.max(1, Math.min(5, botConfig.count));
+    const total = Math.max(1, Math.min(10, botConfig.count));
     for (let i = 0; i < total; i++) {
-        const slot = BOT_SPAWN_SLOTS[i];
+        const slot = spawnSlots[i % spawnSlots.length];
         const tpl = pool[i % pool.length];
-        bots.push(createBotInstance(i, slot.x, slot.z, tpl));
+        const inst = createBotInstance(i, slot.x, slot.z, tpl);
+        if (typeof slot.yaw === 'number') inst.yaw = slot.yaw;
+        bots.push(inst);
     }
 }
+
 /**
-• Conta quantos bots ainda estao vivos no round atual.
-• @returns {number} Quantidade de bots vivos.
-*/
+ * Reposiciona e revive um bot individual em um slot de spawn (usado em modos com respawn).
+ * @param {number} botIndex - Indice do bot em `bots`.
+ */
+function respawnSingleBot(botIndex) {
+    if (!Array.isArray(bots) || botIndex < 0 || botIndex >= bots.length) return;
+    const oldBot = bots[botIndex];
+    const team = (oldBot && oldBot.team) || 'red';
+    const spawnSlots = (typeof getMapSpawns === 'function') ? getMapSpawns(team) : BOT_SPAWN_SLOTS;
+    const slot = spawnSlots[botIndex % spawnSlots.length];
+    const pool = getEnemyTemplatesPool();
+    const tpl = (typeof GameData !== 'undefined' && oldBot && oldBot.templateId)
+        ? (GameData.getEnemyById(oldBot.templateId) || pool[botIndex % pool.length])
+        : pool[botIndex % pool.length];
+    const inst = createBotInstance(botIndex, slot.x, slot.z, tpl);
+    if (typeof slot.yaw === 'number') inst.yaw = slot.yaw;
+    bots[botIndex] = inst;
+}
+/**
+ * Conta quantos bots inimigos (de time diferente do jogador) ainda estao vivos.
+ * @returns {number} Quantidade de bots inimigos vivos.
+ */
 function getAliveBotsCount() {
+    const playerTeam = (typeof player !== 'undefined' && player.team) ? player.team : 'blue';
     let alive = 0;
     for (let i = 0; i < bots.length; i++) {
-        if (bots[i].alive) alive++;
+        if (bots[i].alive && bots[i].team !== playerTeam) alive++;
     }
     return alive;
+}
+
+/**
+ * Seleciona o combatente inimigo vivo mais proximo para o bot `b`.
+ * Suporta tanto jogador quanto bots de times opostos.
+ * @param {Object} b - Instancia do bot.
+ * @returns {Object|null} Alvo mais proximo ou `null`.
+ */
+function findNearestEnemyTarget(b) {
+    let best = null;
+    let bestDistSq = Infinity;
+    const bTeam = b.team || 'red';
+
+    if (typeof player !== 'undefined' && player && player.alive && (player.team || 'blue') !== bTeam) {
+        const dx = player.x - b.x;
+        const dz = player.z - b.z;
+        bestDistSq = dx * dx + dz * dz;
+        best = player;
+    }
+
+    for (let i = 0; i < bots.length; i++) {
+        const other = bots[i];
+        if (other === b || !other.alive || (other.team || 'red') === bTeam) continue;
+        const dx = other.x - b.x;
+        const dz = other.z - b.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            best = other;
+        }
+    }
+    return best;
+}
+
+/**
+ * Define um ponto de objetivo abstrato (ex.: bandeira, zona de captura) para o bot navegar
+ * quando nao estiver em combate direto.
+ * @param {Object} b - Instancia do bot.
+ * @param {number} x - Coordenada X do objetivo.
+ * @param {number} z - Coordenada Z do objetivo.
+ */
+function setBotObjective(b, x, z) {
+    if (!b) return;
+    b.objectivePos = { x: Number(x) || 0, z: Number(z) || 0 };
+}
+
+/**
+ * Remove o objetivo abstrato do bot, retornando a patrulha padrao.
+ * @param {Object} b - Instancia do bot.
+ */
+function clearBotObjective(b) {
+    if (!b) return;
+    b.objectivePos = null;
 }
 /**
 • Interpola dois angulos em radianos pelo menor arco (-PI a +PI).
@@ -462,11 +548,11 @@ function planFlankAroundCover(b) {
 • @param {number} nz - Coordenada Z da fonte sonora.
 • @param {number} range - Raio de propagacao do som em metros.
 */
-function alertAllBotsNoise(nx, nz, range) {
+function alertAllBotsNoise(nx, nz, range, sourceTeam = 'blue') {
     const diffCfg = BOT_DIFFICULTIES[botConfig.difficulty] || BOT_DIFFICULTIES.medium;
     for (let i = 0; i < bots.length; i++) {
         const b = bots[i];
-        if (!b.alive || b.canSeePlayer) continue;
+        if (!b.alive || b.canSeePlayer || (b.team || 'red') === sourceTeam) continue;
         const dist = Math.hypot(nx - b.x, nz - b.z);
         if (dist <= range) {
             b.lastKnownX = nx;
@@ -499,9 +585,10 @@ function alertBotNoise(nx, nz, range) {
 */
 function alertSquadCombat(sourceBot, px, pz) {
     const diffCfg = BOT_DIFFICULTIES[botConfig.difficulty] || BOT_DIFFICULTIES.medium;
+    const srcTeam = sourceBot.team || 'red';
     for (let i = 0; i < bots.length; i++) {
         const ally = bots[i];
-        if (ally === sourceBot || !ally.alive || ally.canSeePlayer) continue;
+        if (ally === sourceBot || !ally.alive || ally.canSeePlayer || (ally.team || 'red') !== srcTeam) continue;
         const dist = Math.hypot(ally.x - sourceBot.x, ally.z - sourceBot.z);
         if (dist <= 26.0) {
             ally.lastKnownX = px;
@@ -519,37 +606,54 @@ function alertSquadCombat(sourceBot, px, pz) {
 • @param {Object} diffCfg - Parametros da dificuldade ativa.
 • @returns {boolean} true se o jogador estiver visivel.
 */
-function checkBotVision(b, diffCfg) {
-    if (!player.alive) return false; const sH = b.scaleH || 1.0;
+function checkBotVision(b, diffCfg, target) {
+    const tgt = target || player;
+    if (!tgt || !tgt.alive) return false;
+    const sH = b.scaleH || 1.0;
     const bex = b.x, bey = b.y + 1.55 * sH, bez = b.z;
-    const px = player.x, py = player.y + player.eyeHeight - 0.15, pz = player.z; const dx = px - bex;
+    const tgtEye = Number.isFinite(tgt.eyeHeight) ? tgt.eyeHeight : (tgt.height * 0.86);
+    const px = tgt.x, py = tgt.y + tgtEye - 0.15, pz = tgt.z;
+    const dx = px - bex;
     const dz = pz - bez;
     const horizDist = Math.hypot(dx, dz);
-    if (horizDist < 0.1) return true;// Zumbis melee possuem percepcao/faro em 360 graus dentro de 30m
+    if (horizDist < 0.1) return true;
+    // Zumbis melee possuem percepcao/faro em 360 graus dentro de 30m
     if (b.aiType === 'melee_rush') {
         if (horizDist <= 30.0) return hasLineOfSight(bex, bey, bez, px, py, pz);
-    } const dirX = dx / horizDist;
-    const dirZ = dz / horizDist; const lookX = -Math.sin(b.yaw);
-    const lookZ = -Math.cos(b.yaw); const dot = lookX * dirX + lookZ * dirZ;
+    }
+    const dirX = dx / horizDist;
+    const dirZ = dz / horizDist;
+    const lookX = -Math.sin(b.yaw);
+    const lookZ = -Math.cos(b.yaw);
+    const dot = lookX * dirX + lookZ * dirZ;
     const effectiveFov = b.memoryTimer > 0 ? Math.min(diffCfg.fovCos, 0.15) : diffCfg.fovCos;
-    if (dot < effectiveFov) return false; return hasLineOfSight(bex, bey, bez, px, py, pz);
+    if (dot < effectiveFov) return false;
+    return hasLineOfSight(bex, bey, bez, px, py, pz);
 }
 /**
-• Seleciona a cobertura alta mais proxima que bloqueie a linha de visao do jogador.
-• @param {Object} b - Instancia do bot.
-*/
-function findTacticalCover(b) {
+ * Seleciona a cobertura alta mais proxima que bloqueie a linha de visao do alvo.
+ * @param {Object} b - Instancia do bot.
+ * @param {Object} [target] - Alvo atual do bot.
+ */
+function findTacticalCover(b, target) {
+    const tgt = target || b.targetEntity || player;
+    const tgtEye = Number.isFinite(tgt.eyeHeight) ? tgt.eyeHeight : (tgt.height * 0.86);
+    const limit = ARENA_HALF - 3.5;
     let bestScore = Infinity;
     let bestX = b.x;
-    let bestZ = b.z; for (let i = 6; i < mapBoxes.length; i++) {
+    let bestZ = b.z;
+    for (let i = 6; i < mapBoxes.length; i++) {
         const box = mapBoxes[i];
-        if (box.h < 2.2) continue; const vx = box.x - player.x;
-        const vz = box.z - player.z;
+        if (box.h < 2.2) continue;
+        const vx = box.x - tgt.x;
+        const vz = box.z - tgt.z;
         const vLen = Math.hypot(vx, vz) || 1;
-        const offset = Math.max(box.w, box.d) * 0.5 + 1.35; const cx = box.x + (vx / vLen) * offset;
-        const cz = box.z + (vz / vLen) * offset; if (Math.abs(cx) > 18.0 || Math.abs(cz) > 18.0) continue;
+        const offset = Math.max(box.w, box.d) * 0.5 + 1.35;
+        const cx = box.x + (vx / vLen) * offset;
+        const cz = box.z + (vz / vLen) * offset;
+        if (Math.abs(cx) > limit || Math.abs(cz) > limit) continue;
         if (checkCollision(cx, 0, cz, b.radius + 0.15, b.height)) continue;
-        const isHidden = !hasLineOfSight(cx, 1.5, cz, player.x, player.y + player.eyeHeight, player.z);
+        const isHidden = !hasLineOfSight(cx, 1.5, cz, tgt.x, tgt.y + tgtEye, tgt.z);
         const distBot = Math.hypot(cx - b.x, cz - b.z);
         const score = distBot + (isHidden ? 0 : 25);
         if (score < bestScore) {
@@ -643,19 +747,22 @@ function updateSingleBot(b, dt) {
     if (b.muzzleFlash > 0) b.muzzleFlash -= dt;
     if (b.avoidLockTimer > 0) b.avoidLockTimer -= dt;
     b.recoilKick += (0 - b.recoilKick) * Math.min(1, dt * 16);
-    b.idleTime += dt; const seesNow = checkBotVision(b, diffCfg);
+    b.idleTime += dt;
+    const tgt = findNearestEnemyTarget(b);
+    b.targetEntity = tgt;
+    const seesNow = tgt ? checkBotVision(b, diffCfg, tgt) : false;
     b.canSeePlayer = seesNow;
-    if (seesNow) {
-        b.lastKnownX = player.x;
-        b.lastKnownZ = player.z;
-        b.lastKnownVx = player.vx;
-        b.lastKnownVz = player.vz;
+    if (seesNow && tgt) {
+        b.lastKnownX = tgt.x;
+        b.lastKnownZ = tgt.z;
+        b.lastKnownVx = tgt.vx || 0;
+        b.lastKnownVz = tgt.vz || 0;
         b.memoryTimer = diffCfg.memoryDuration;
         b.searchTimer = 4.0;
         b.hasFlankGoal = false;
         b.searchPhase = 0;
         if (!b.wasSeeingPlayer) {
-            alertSquadCombat(b, player.x, player.z);
+            alertSquadCombat(b, tgt.x, tgt.z);
         }
     } else {
         if (b.wasSeeingPlayer && b.memoryTimer > 0) {
@@ -665,13 +772,14 @@ function updateSingleBot(b, dt) {
             b.memoryTimer -= dt;
         }
     }
-    b.wasSeeingPlayer = seesNow; if (!isMelee && b.hp <= 35 && seesNow) {
+    b.wasSeeingPlayer = seesNow;
+    if (!isMelee && b.hp <= 35 && seesNow && tgt) {
         if (b.state !== 'RETREAT' || b.repathTimer <= 0) {
             b.state = 'RETREAT';
-            findTacticalCover(b);
+            findTacticalCover(b, tgt);
             b.repathTimer = 1.2;
         }
-    } else if (seesNow) {
+    } else if (seesNow && tgt) {
         b.state = 'ENGAGE';
     } else if (b.memoryTimer > 0) {
         b.state = 'SEARCH';
@@ -680,26 +788,31 @@ function updateSingleBot(b, dt) {
             b.state = 'PATROL';
             pickNextPatrolPoint(b);
         }
-    } b.strafeTimer -= dt;
+    }
+    b.strafeTimer -= dt;
     if (b.strafeTimer <= 0 && b.avoidLockTimer <= 0) {
         b.strafeDir *= -1;
         b.strafeTimer = 0.9 + Math.random() * 1.1;
-    } let wishX = 0;
+    }
+    let wishX = 0;
     let wishZ = 0;
     let desiredSpeed = moveSpeed;
     let targetYaw = b.yaw;
-    let targetHeadPitch = 0; if (b.state === 'ENGAGE') {
-        const dx = player.x - b.x;
-        const dz = player.z - b.z;
-        const distToPlayer = Math.hypot(dx, dz);
+    let targetHeadPitch = 0;
+    if (b.state === 'ENGAGE' && tgt) {
+        const dx = tgt.x - b.x;
+        const dz = tgt.z - b.z;
+        const distToTarget = Math.hypot(dx, dz);
         targetYaw = Math.atan2(-dx, -dz);
-        const dyHead = (player.y + player.eyeHeight) - (b.y + 1.55 * (b.scaleH || 1.0));
-        targetHeadPitch = Math.atan2(dyHead, Math.max(0.5, distToPlayer));
+        const tgtEye = Number.isFinite(tgt.eyeHeight) ? tgt.eyeHeight : (tgt.height * 0.86);
+        const dyHead = (tgt.y + tgtEye) - (b.y + 1.55 * (b.scaleH || 1.0));
+        targetHeadPitch = Math.atan2(dyHead, Math.max(0.5, distToTarget));
         const forwardX = -Math.sin(b.yaw);
         const forwardZ = -Math.cos(b.yaw);
         const rightX = Math.cos(b.yaw);
-        const rightZ = -Math.sin(b.yaw); if (isMelee) {
-            if (distToPlayer > b.attackRange * 0.75) {
+        const rightZ = -Math.sin(b.yaw);
+        if (isMelee) {
+            if (distToTarget > b.attackRange * 0.75) {
                 wishX = forwardX + rightX * b.strafeDir * 0.18;
                 wishZ = forwardZ + rightZ * b.strafeDir * 0.18;
             } else {
@@ -708,10 +821,10 @@ function updateSingleBot(b, dt) {
         } else {
             wishX = rightX * b.strafeDir;
             wishZ = rightZ * b.strafeDir;
-            if (distToPlayer > 17) {
+            if (distToTarget > 17) {
                 wishX += forwardX * 0.65;
                 wishZ += forwardZ * 0.65;
-            } else if (distToPlayer < 7) {
+            } else if (distToTarget < 7) {
                 wishX -= forwardX * 0.65;
                 wishZ -= forwardZ * 0.65;
             }
@@ -770,8 +883,11 @@ function updateSingleBot(b, dt) {
         }
     } else {
         desiredSpeed = patrolSpeed;
-        const toPatrolX = b.patrolX - b.x;
-        const toPatrolZ = b.patrolZ - b.z;
+        const hasObj = b.objectivePos !== null && b.objectivePos !== undefined;
+        const goalX = hasObj ? b.objectivePos.x : b.patrolX;
+        const goalZ = hasObj ? b.objectivePos.z : b.patrolZ;
+        const toPatrolX = goalX - b.x;
+        const toPatrolZ = goalZ - b.z;
         const distPatrol = Math.hypot(toPatrolX, toPatrolZ);
         if (distPatrol > 1.3) {
             wishX = toPatrolX / distPatrol;
@@ -783,7 +899,7 @@ function updateSingleBot(b, dt) {
             b.patrolWaitTimer += dt;
             b.scanPhase += dt * 2.5;
             targetYaw = b.yaw + dt * 1.4;
-            if (b.patrolWaitTimer >= 1.0) {
+            if (!hasObj && b.patrolWaitTimer >= 1.0) {
                 b.patrolWaitTimer = 0;
                 pickNextPatrolPoint(b);
             }
@@ -817,7 +933,26 @@ function updateSingleBot(b, dt) {
     } const accelRate = Math.min(1, dt * 9.5);
     b.vx += (wishX - b.vx) * accelRate;
     b.vz += (wishZ - b.vz) * accelRate;
-    b.vy -= 22.0 * dt; const hitWall = moveEntityWithCollision(b, dt);// Pulo automatico sobre coberturas baixas (coverLow) ou contorno anti-travamento
+    b.vy -= 22.0 * dt;
+    const hitWall = moveEntityWithCollision(b, dt);
+
+    if (b.lastImpactVy > 0 && typeof computeFallDamage === 'function') {
+        const fallDmg = computeFallDamage(b.lastImpactVy);
+        if (fallDmg > 0) {
+            b.hp -= fallDmg;
+            b.flashTimer = 0.08;
+            if (b.hp <= 0 && b.alive) {
+                b.alive = false;
+                spawnShatter(b.x, b.y + 1.0, b.z, 35);
+                if (typeof GameEvents !== 'undefined') {
+                    GameEvents.emit('entity:killed', { killer: null, victim: b, isHeadshot: false, cause: 'fall' });
+                }
+                return;
+            }
+        }
+    }
+
+    // Pulo automatico sobre coberturas baixas (coverLow) ou contorno anti-travamento
     if (hitWall && desiredSpeed > 0.5) {
         const aheadX = b.x + moveDirX * (b.radius + 0.55);
         const aheadZ = b.z + moveDirZ * (b.radius + 0.55);
@@ -859,24 +994,38 @@ function updateSingleBot(b, dt) {
     const targetLeanZ = -localRightSpeed * 0.18;
     b.leanX += (targetLeanX - b.leanX) * Math.min(1, dt * 8);
     b.leanZ += (targetLeanZ - b.leanZ) * Math.min(1, dt * 8);// Ataque do Inimigo (Corpo-a-corpo para melee_rush OU Disparo para ranged_tactical)
-    if (seesNow && !match.roundOver && player.alive) {
-        const distToPlayer = Math.hypot(player.x - b.x, player.z - b.z);
+    if (seesNow && !match.roundOver && tgt && tgt.alive) {
+        const distToTarget = Math.hypot(tgt.x - b.x, tgt.z - b.z);
         b.reactionTimer -= dt;
         if (isMelee) {
-            if (distToPlayer <= b.attackRange && b.fireTimer <= 0) {
+            if (distToTarget <= b.attackRange && b.fireTimer <= 0) {
                 b.fireTimer = b.attackCooldown || 0.75;
                 b.recoilKick = 0.14;
-                player.hp -= b.damageBody;
-                if (typeof AudioEngine !== 'undefined' && AudioEngine.playHurt) AudioEngine.playHurt();
-                triggerHurtEffect();
-                updateHUD();
-                if (player.hp <= 0 && player.alive) {
-                    player.alive = false;
-                    endRound(false, 'ELIMINADO POR ' + b.name.toUpperCase());
+                tgt.hp -= b.damageBody;
+                if (tgt === player) {
+                    if (typeof AudioEngine !== 'undefined' && AudioEngine.playHurt) AudioEngine.playHurt();
+                    triggerHurtEffect();
+                    updateHUD();
+                } else {
+                    tgt.flashTimer = 0.08;
+                    spawnShatter(tgt.x, tgt.y + 1.0, tgt.z, 6);
+                }
+                if (typeof GameEvents !== 'undefined') {
+                    GameEvents.emit('entity:damaged', { attacker: b, victim: tgt, damage: b.damageBody, isHeadshot: false, cause: 'melee' });
+                }
+                if (tgt.hp <= 0 && tgt.alive) {
+                    tgt.alive = false;
+                    if (tgt !== player) spawnShatter(tgt.x, tgt.y + 1.0, tgt.z, 35);
+                    if (typeof GameEvents !== 'undefined') {
+                        GameEvents.emit('entity:killed', { killer: b, victim: tgt, isHeadshot: false, cause: 'melee' });
+                    }
+                    if (tgt === player && typeof RulesetRunner === 'undefined' && typeof endRound === 'function') {
+                        endRound(false, 'ELIMINADO POR ' + b.name.toUpperCase());
+                    }
                 }
             }
-        } else if (distToPlayer <= b.attackRange && b.reactionTimer <= 0 && b.fireTimer <= 0) {
-            fireBotWeapon(b, diffCfg, forwardX, forwardZ, rightX, rightZ);
+        } else if (distToTarget <= b.attackRange && b.reactionTimer <= 0 && b.fireTimer <= 0) {
+            fireBotWeapon(b, diffCfg, forwardX, forwardZ, rightX, rightZ, tgt);
         }
     } else {
         b.reactionTimer = b.memoryTimer > 0 ? diffCfg.reactionTime * 0.55 : diffCfg.reactionTime;
@@ -884,7 +1033,7 @@ function updateSingleBot(b, dt) {
 }
 
 /**
- * Executa o disparo balistico real (Raycast AABB contra mapa e hitboxes do jogador)
+ * Executa o disparo balistico real (Raycast AABB contra mapa e hitboxes do alvo)
  * de um bot `ranged_tactical`, respeitando coberturas parciais e cor do tracador.
  * @param {Object} b - Instancia do bot atirador.
  * @param {Object} diffCfg - Configuracao da dificuldade ativa.
@@ -892,8 +1041,12 @@ function updateSingleBot(b, dt) {
  * @param {number} forwardZ - Componente Z do vetor frontal do bot.
  * @param {number} rightX - Componente X do vetor lateral direito do bot.
  * @param {number} rightZ - Componente Z do vetor lateral direito do bot.
+ * @param {Object} [target] - Entidade alvo (padrao: `b.targetEntity || player`).
  */
-function fireBotWeapon(b, diffCfg, forwardX, forwardZ, rightX, rightZ) {
+function fireBotWeapon(b, diffCfg, forwardX, forwardZ, rightX, rightZ, target) {
+    const tgt = target || b.targetEntity || player;
+    if (!tgt || !tgt.alive) return;
+
     b.fireTimer = b.attackCooldown || diffCfg.fireRate;
     b.recoilKick = 0.08;
     b.muzzleFlash = 0.045;
@@ -905,47 +1058,50 @@ function fireBotWeapon(b, diffCfg, forwardX, forwardZ, rightX, rightZ) {
     const rayOy = b.y + 1.50 * sH;
     const rayOz = b.z;
 
-    // Atualiza hitboxes reais do jogador (respeita agachamento e cobertura parcial)
-    const bodyH = player.height * 0.74;
-    const headH = player.height * 0.26;
-    PLAYER_BODY_BOX.x = player.x;
-    PLAYER_BODY_BOX.y = player.y + bodyH * 0.5;
-    PLAYER_BODY_BOX.z = player.z;
-    PLAYER_BODY_BOX.w = player.radius * 1.55;
+    // Atualiza hitboxes reais do alvo (respeita agachamento e cobertura parcial)
+    const tgtHeight = tgt.height || 1.8;
+    const tgtRadius = tgt.radius || 0.45;
+    const tgtEye = Number.isFinite(tgt.eyeHeight) ? tgt.eyeHeight : (tgtHeight * 0.86);
+    const bodyH = tgtHeight * 0.74;
+    const headH = tgtHeight * 0.26;
+    PLAYER_BODY_BOX.x = tgt.x;
+    PLAYER_BODY_BOX.y = tgt.y + bodyH * 0.5;
+    PLAYER_BODY_BOX.z = tgt.z;
+    PLAYER_BODY_BOX.w = tgtRadius * 1.55;
     PLAYER_BODY_BOX.h = bodyH;
-    PLAYER_BODY_BOX.d = player.radius * 1.55;
+    PLAYER_BODY_BOX.d = tgtRadius * 1.55;
 
-    PLAYER_HEAD_BOX.x = player.x;
-    PLAYER_HEAD_BOX.y = player.y + bodyH + headH * 0.5;
-    PLAYER_HEAD_BOX.z = player.z;
+    PLAYER_HEAD_BOX.x = tgt.x;
+    PLAYER_HEAD_BOX.y = tgt.y + bodyH + headH * 0.5;
+    PLAYER_HEAD_BOX.z = tgt.z;
     PLAYER_HEAD_BOX.w = 0.40;
     PLAYER_HEAD_BOX.h = headH;
     PLAYER_HEAD_BOX.d = 0.40;
 
     // Escolhe o alvo visivel: se o tronco estiver atras de cobertura baixa, mira na cabeca exposta
-    const chestY = player.y + player.height * 0.58;
+    const chestY = tgt.y + tgtHeight * 0.58;
     const headY = PLAYER_HEAD_BOX.y;
-    const canSeeChest = hasLineOfSight(rayOx, rayOy, rayOz, player.x, chestY, player.z);
-    const canSeeHead = hasLineOfSight(rayOx, rayOy, rayOz, player.x, headY, player.z);
+    const canSeeChest = hasLineOfSight(rayOx, rayOy, rayOz, tgt.x, chestY, tgt.z);
+    const canSeeHead = hasLineOfSight(rayOx, rayOy, rayOz, tgt.x, headY, tgt.z);
 
-    let targetY = player.y + player.eyeHeight - 0.15;
+    let targetY = tgt.y + tgtEye - 0.15;
     if (!canSeeChest && canSeeHead) {
         targetY = headY;
     } else if (canSeeChest) {
         targetY = (canSeeHead && Math.random() < diffCfg.headshotChance) ? headY : chestY;
     }
 
-    const rawDx = player.x - rayOx;
+    const rawDx = tgt.x - rayOx;
     const rawDy = targetY - rayOy;
-    const rawDz = player.z - rayOz;
+    const rawDz = tgt.z - rayOz;
     const horizDist = Math.hypot(rawDx, rawDz) || 0.001;
 
     const aimYaw = Math.atan2(-rawDx, -rawDz);
     const aimPitch = Math.atan2(rawDy, horizDist);
 
     const crowdPenalty = Math.max(0, bots.length - 1) * 0.006;
-    const playerSpeed = Math.hypot(player.vx, player.vz);
-    const movePenalty = Math.min(0.018, playerSpeed * 0.002);
+    const tgtSpeed = Math.hypot(tgt.vx || 0, tgt.vz || 0);
+    const movePenalty = Math.min(0.018, tgtSpeed * 0.002);
     const totalSpread = (diffCfg.aimSpread || 0.058) + crowdPenalty + movePenalty;
 
     const spreadYaw = (Math.random() - 0.5) * 2 * totalSpread;
@@ -1014,13 +1170,27 @@ function fireBotWeapon(b, diffCfg, forwardX, forwardZ, rightX, rightZ) {
     if (hitPart !== null) {
         const isHead = hitPart === 'head';
         const dmg = isHead ? b.damageHead : b.damageBody;
-        player.hp -= dmg;
-        if (typeof AudioEngine !== 'undefined' && AudioEngine.playHurt) AudioEngine.playHurt();
-        triggerHurtEffect();
-        updateHUD();
-        if (player.hp <= 0 && player.alive) {
-            player.alive = false;
-            endRound(false, isHead ? 'ELIMINADO POR HEADSHOT' : 'VOCE FOI ABATIDO');
+        tgt.hp -= dmg;
+        if (tgt === player) {
+            if (typeof AudioEngine !== 'undefined' && AudioEngine.playHurt) AudioEngine.playHurt();
+            triggerHurtEffect();
+            updateHUD();
+        } else {
+            tgt.flashTimer = 0.08;
+            spawnShatter(tgt.x, tgt.y + 1.0, tgt.z, isHead ? 14 : 6);
+        }
+        if (typeof GameEvents !== 'undefined') {
+            GameEvents.emit('entity:damaged', { attacker: b, victim: tgt, damage: dmg, isHeadshot: isHead, cause: 'ranged' });
+        }
+        if (tgt.hp <= 0 && tgt.alive) {
+            tgt.alive = false;
+            if (tgt !== player) spawnShatter(tgt.x, tgt.y + 1.0, tgt.z, 35);
+            if (typeof GameEvents !== 'undefined') {
+                GameEvents.emit('entity:killed', { killer: b, victim: tgt, isHeadshot: isHead, cause: 'ranged' });
+            }
+            if (tgt === player && typeof RulesetRunner === 'undefined' && typeof endRound === 'function') {
+                endRound(false, isHead ? 'ELIMINADO POR HEADSHOT' : 'VOCE FOI ABATIDO');
+            }
         }
     } else if (hasWallHit) {
         spawnImpact(

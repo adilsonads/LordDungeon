@@ -14,7 +14,9 @@ LordDungeon/
 ├── README.md               # Documentação técnica do projeto
 ├── data/
 │   ├── weapons.json        # Catálogo externo de armamentos
-│   └── enemies.json        # Catálogo externo de inimigos e zumbis
+│   ├── enemies.json        # Catálogo externo de inimigos e zumbis
+│   ├── modes.json          # Catálogo externo de modos de jogo e regras
+│   └── maps.json           # Catálogo externo de mapas, spawns e zonas
 └── src/
     ├── css/
     │   ├── lobby.css       # Estilos do Lobby Principal
@@ -24,8 +26,10 @@ LordDungeon/
         ├── renderer.js     # Motor WebGL 1.0 (Shaders, iluminação, neblina e viewmodel)
         ├── audio.js        # Sintetizador de áudio procedural via Web Audio API
         ├── dataLoader.js   # Camada de persistência (Fetch JSON + LocalStorage + Fallback)
+        ├── events.js       # Barramento de eventos (Event Bus) do núcleo
         ├── world.js        # Geometria da arena, Object Pooling e física AABB
         ├── bot.js          # IA Multi-Bot (Esquadrão, flanqueamento e navegação)
+        ├── rulesets.js     # Rulesets plugáveis (elimination, horde, deathmatch)
         ├── game.js         # Loop principal (120Hz), controles FPS, balística e HUD
         └── lobby.js        # Controlador do Estúdio de Dados (editor.html)
 ```
@@ -50,6 +54,9 @@ A comunicação entre o **Lobby**, o **Estúdio de Dados (Editor)** e a **Arena*
 3. **Chaves do `localStorage`:**
    * `arena_tatica_weapons` — Array JSON com o catálogo de armas.
    * `arena_tatica_enemies` — Array JSON com o catálogo de inimigos.
+   * `arena_tatica_modes` — Array JSON com o catálogo de modos de jogo e parâmetros de regras.
+   * `arena_tatica_maps` — Array JSON com o catálogo de mapas, spawns e zonas.
+   * `arena_tatica_selected_map` — `id` do mapa selecionado no Lobby ou Editor.
    * `arena_tatica_equipped_primary` — `id` da arma primária equipada no Lobby (Slot 1).
    * `arena_tatica_equipped_secondary` — `id` da arma secundária equipada no Lobby (Slot 2).
    * `arena_tatica_equipped_weapon` — Alias legado para o `id` da arma primária equipada.
@@ -57,7 +64,7 @@ A comunicação entre o **Lobby**, o **Estúdio de Dados (Editor)** e a **Arena*
    * `arena_tatica_settings` — Preferências persistentes da Arena (sensibilidade, tamanho e cor da mira, dificuldade, quantidade de bots e layout/blocos do mapa).
 
 ### 3.1. Estúdio de Dados (`editor.html` & `src/js/lobby.js`)
-* Edita todos os atributos balísticos e visuais de armas (`category`, `spreadPerShot`, `maxSpread`, `recoilPitch`, cores `primary`/`accent`/`sight`) e inimigos (`scoreReward`, `colors.main`/`visor`, escala e IA).
+* Edita todos os atributos balísticos e visuais de armas (`category`, `spreadPerShot`, `maxSpread`, `recoilPitch`, cores `primary`/`accent`/`sight`), inimigos (`scoreReward`, `colors.main`/`visor`, escala e IA), modos (`ruleset`, `enemyIds`, `botCount`, `scoreLimit`, `respawnDelay`, `playerMaxHp`, ondas e `keepResourcesBetweenWaves`) e mapas (`CRIADOR DE MAPAS` 2D com desenho de blocos, spawns por time, zonas/marcadores e botão de teste direto na Arena).
 * Valida `id` e `name` obrigatórios e impede o salvamento de `id` duplicado dentro da mesma aba antes de persistir no `localStorage`.
 
 ---
@@ -85,6 +92,13 @@ A comunicação entre o **Lobby**, o **Estúdio de Dados (Editor)** e a **Arena*
 | `maxSpread` | `number` | Limite máximo de abertura do cone de dispersão. |
 | `recoilPitch` | `number` | Elevação vertical da câmera aplicada a cada disparo. |
 | `knockback` | `number` | Força de repulsão aplicada ao inimigo atingido. |
+| `falloffStart` | `number` | Distância em metros onde o dano começa a cair (`100%` até este ponto). |
+| `falloffEnd` | `number` | Distância em metros onde o dano atinge o piso mínimo. |
+| `minDamageMult` | `number` | Multiplicador mínimo de dano após `falloffEnd` (`1.0` = sem queda). |
+| `adsStyle` | `"iron_sight" \| "scope" \| "none"` | Estilo de mira (ADS) ao segurar o botão direito. |
+| `adsFov` | `number` | Campo de visão vertical (graus) aplicado durante o ADS. |
+| `adsSpreadMult` | `number` | Multiplicador aplicado à dispersão durante o ADS. |
+| `adsMoveMult` | `number` | Multiplicador de velocidade de movimento durante o ADS. |
 | `statsBars` | `object` | Percentuais (`0` a `100`) exibidos nas barras do Lobby: `{ damage, fireRate, accuracy }`. |
 | `colors` | `object` | Arrays RGB normalizados (`0.0` a `1.0`) para `{ primary, accent, sight }`. |
 
@@ -105,6 +119,37 @@ A comunicação entre o **Lobby**, o **Estúdio de Dados (Editor)** e a **Arena*
 | `damageHead` | `number` | Dano crítico causado na cabeça do jogador. |
 | `scoreReward` | `number` | Pontuação atribuída ao eliminar a unidade. |
 | `colors` | `object` | Arrays RGB normalizados (`0.0` a `1.0`) para `{ main, dark, visor }`. |
+
+### 4.3. Modos de Jogo (`data/modes.json`)
+
+| Campo | Tipo | Descrição |
+| :--- | :--- | :--- |
+| `id` | `string` | Identificador único do modo (ex.: `"duel"`, `"horde"`, `"deathmatch"`). |
+| `name` | `string` | Nome exibido no Lobby dinâmico (`index.html`). |
+| `badge` | `string` | Etiqueta de destaque no card do Lobby. |
+| `description` | `string` | Subtítulo descritivo do modo. |
+| `ruleset` | `"elimination" \| "horde" \| "deathmatch"` | Motor de regras (`src/js/rulesets.js`) responsável pela partida. |
+| `enemyIds` | `string[]` | Lista de IDs de inimigos (`enemies.json`) permitidos no modo. |
+| `botCount` | `number \| null` | Quantidade fixa de bots (ou `null` para usar o slider da Arena). |
+| `scoreLimit` | `number` | Meta de abates/rounds para vencer (`0` = infinito). |
+| `respawnDelay` | `number` | Tempo em segundos até o respawn automático no `deathmatch`. |
+| `playerMaxHp` | `number` | Pontos de vida iniciais do jogador. |
+| `waveBaseCount` / `waveMaxCount` | `number` | Quantidade base e teto de inimigos por onda no `horde`. |
+| `keepResourcesBetweenWaves` | `boolean` | Se `true`, preserva HP e munição entre ondas no `horde`. |
+
+### 4.4. Mapas (`data/maps.json`)
+
+| Campo | Tipo | Descrição |
+| :--- | :--- | :--- |
+| `id` | `string` | Identificador único do mapa (ex.: `"tactical_arena"`). |
+| `name` | `string` | Nome exibido no seletor do Lobby e no Criador de Mapas. |
+| `size` / `height` | `number` | Largura/profundidade e altura do teto da arena em metros. |
+| `defaultModeId` | `string` | Modo padrão sugerido ao testar o mapa. |
+| `supportedModes` | `string[]` | IDs de modos compatíveis com o mapa. |
+| `spawns` | `{ blue, red }` | Listas de coordenadas `{ x, z, yaw }` por time. |
+| `markers` | `Array<Object>` | Zonas/marcadores (`id`, `type`, `x`, `y`, `z`, `radius`) que emitem `zone:enter`. |
+| `ruleOverrides` | `object` | Sobrescritas opcionais de regras do modo (`playerMaxHp`, `scoreLimit`, `botCount`). |
+| `boxes` | `Array<Object>` | Caixas AABB (`x`, `y`, `z`, `w`, `h`, `d`, `color`) da geometria do mapa. |
 
 ---
 
@@ -142,6 +187,7 @@ Cada bot opera em uma Máquina de Estados Finitos (**FSM**) composta por quatro 
 | `ESPAÇO` | Pular |
 | `SHIFT` / `CTRL` | Agachar (movimentação silenciosa, sem emitir ruído aos bots) |
 | `Clique Esquerdo` | Disparar arma equipada |
+| `Clique Direito` | Mirar / Zoom (ADS) |
 | `1` / `2` / `Q` / `Scroll` | Alternar entre arma Primária (Slot 1) e Secundária (Slot 2) |
 | `R` | Recarregar |
 | `ESC` | Pausar / Abrir menu de configurações |
@@ -154,6 +200,26 @@ Cada bot opera em uma Máquina de Estados Finitos (**FSM**) composta por quatro 
 * [x] Implementar balística real com raycast AABB e cor independente de traçadores para disparos dos bots (`bot.js`, `world.js`).
 * [x] Persistir preferências da Arena (mira, sensibilidade, bots e mapa customizado) em `localStorage` (`game.js`).
 * [x] Completar campos do Estúdio de Dados (`spreadPerShot`, `maxSpread`, `recoilPitch`, `colors`, `scoreReward`) e validação de `id` duplicado (`lobby.js`).
+* [x] Sistema de Modos Editáveis (`data/modes.json`, `src/js/rulesets.js`, Lobby dinâmico em `index.html` e aba `MODOS / REGRAS` em `editor.html`).
+* [x] Generalizar times/alvos na IA (`bot.js`) e criar `data/maps.json` + Criador de Mapas visual no Estúdio (`editor.html`).
 * [ ] Sincronizar estatísticas de combate (abates, taxa de *headshot*, K/D, recorde de horda e créditos) entre `game.js` e o Lobby (`index.html`).
 * [ ] Adicionar barra de vida flutuante / indicador de chefes no HUD durante o combate e Modo Horda.
-* [ ] Diferenciar modelos 3D por arma no *viewmodel* e adicionar mira/zoom (ADS).
+* [ ] Diferenciar modelos 3D por arma no *viewmodel*.
+
+---
+
+## 8. Regras Universais do Núcleo (Especificação da Engine)
+
+Regras invariantes que pertencem à fundação do jogo (independentes de modo ou mapa, podendo ter multiplicadores opcionais por modo quando aplicável):
+
+* **Simulação:** Passo físico fixo em `120 Hz` (`FIXED_DT = 1/120`), guiado por entradas (`InputFrame`) e barramento de eventos (`GameEvents`) separado da camada de apresentação (WebGL/DOM/Áudio) para suportar multiplayer futuro.
+* **Mundo & Física:** Escala `1 unidade = 1 metro`; gravidade `-22.0 m/s²`; colisão AABB por eixo (`Y → X → Z`).
+  * **Step Height (`0.35m`):** Subida automática de degraus/obstáculos baixos até `0.35m` para jogador e bots (`world.js`).
+  * **Colisão entre Corpos:** Bloqueio físico horizontal entre entidades (`resolveAllEntityCollisions` — jogador × bot e bot × bot), reajustando contra paredes por último para evitar atravessamento.
+  * **Fall Damage:** Dano proporcional ao impacto vertical ao tocar o chão acima da velocidade segura (`> 12 m/s`, `computeFallDamage`), preservando pulos normais e quedas baixas sem dano.
+* **Movimentação & Furtividade:** Em pé (`1.80m`, `9.0 m/s`) e agachado (`1.10m`, `4.5 m/s`, silencioso); *counter-strafe* (`2.1x`); *coyote time* (`0.10s`) e *jump buffer* (`0.12s`); passos acima de `6.5 m/s` emitem ruído (`6.5m`) e disparos alertam em raio sonoro (`34m`, podendo variar por arma).
+* **Armas & Balística:** Loadout de 2 slots (`primary` / `secondary`), troca rápida (`0.24s`, cancela recarga), disparo `hitscan` AABB com `pellets`, dispersão dinâmica (base + rajada + movimento + ar), recuo vertical e *knockback*.
+  * **ADS (Botão Direito):** Regra genérica de mira/zoom configurável por arma via `adsStyle` (`"iron_sight" | "scope" | "none"`), `adsFov`, `adsSpreadMult` e `adsMoveMult`, incluindo overlay de luneta e escala de sensibilidade proporcional ao zoom.
+  * **Queda de Dano por Distância (*Damage Falloff*):** Redução gradual de dano entre `falloffStart` e `falloffEnd` até `minDamageMult` (`computeWeaponDamage`, `1.0` = sem queda).
+* **Vida & Combate:** Hitboxes padrão de corpo e cabeça; **sem auto-regeneração de vida por padrão** (cura apenas via regra de modo ou *pickup*); **fogo amigo desligado por padrão** (habilitável por modo).
+* **Fora do Núcleo (`modes.json` / `maps.json` / Rulesets):** Times/facções, condição de vitória/derrota, *respawn*, ondas, economia/créditos, restrições de armas e objetivos (ex.: bandeiras e zonas de captura).

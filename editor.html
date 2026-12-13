@@ -89,6 +89,8 @@
         <div class="tabs">
             <button class="tab-btn active" data-tab="weapons">ARMAS (weapons.json)</button>
             <button class="tab-btn" data-tab="enemies">INIMIGOS & ZUMBIS (enemies.json)</button>
+            <button class="tab-btn" data-tab="modes">MODOS / REGRAS (modes.json)</button>
+            <button class="tab-btn" data-tab="maps">CRIADOR DE MAPAS (maps.json)</button>
         </div>
 
         <div class="workspace">
@@ -102,6 +104,24 @@
 
             <main class="editor-card">
                 <h2 id="editor-title" style="font-size: 16px; font-weight: 900; letter-spacing: 1px;">EDITAR REGISTRO</h2>
+                <div id="map-editor-panel" style="display:none; margin-top: 14px;">
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px;">
+                        <select id="map-tool-select" style="padding:7px 10px; border:1px solid #d4d8df; border-radius:4px; font-size:12px; font-weight:700;">
+                            <option value="block_low">Bloco: Cobertura Baixa (h=1.3m)</option>
+                            <option value="block_high">Bloco: Pilar Alto (h=3.2m)</option>
+                            <option value="block_step">Bloco: Degrau / Plataforma (h=0.3m)</option>
+                            <option value="spawn_blue">Pin: Spawn Azul (Jogador)</option>
+                            <option value="spawn_red">Pin: Spawn Vermelho (Bots)</option>
+                            <option value="marker_zone">Pin: Zona / Bandeira</option>
+                            <option value="erase">Borracha (Clicar para remover)</option>
+                        </select>
+                        <input type="color" id="map-block-color" value="#cfd4dc" title="Cor do bloco" style="height:32px; width:42px; padding:2px; border:1px solid #d4d8df; border-radius:4px;">
+                        <label style="font-size:11px; font-weight:800; color:#4a5058;">Elevação Y: <input type="number" id="map-block-y" value="0" step="0.3" min="0" style="width:62px; padding:5px; border:1px solid #d4d8df; border-radius:4px;"></label>
+                        <button type="button" class="btn btn-dark" id="btn-test-map" style="margin-left:auto;">TESTAR MAPA NO JOGO</button>
+                    </div>
+                    <canvas id="map-canvas" width="520" height="520" style="width:100%; max-width:520px; height:auto; aspect-ratio:1/1; border:2px solid #111315; border-radius:4px; background:#f4f6f8; cursor:crosshair; display:block;"></canvas>
+                    <p style="font-size:11px; color:#6c737d; margin-top:6px;">Arraste na grade para desenhar blocos (snap 0.5m). Clique para posicionar spawns/zonas ou apagar com a Borracha.</p>
+                </div>
                 <form id="editor-form"></form>
                 <div class="form-footer">
                     <button type="button" class="btn btn-light" id="btn-delete-item" style="color: #ff1e1e;">EXCLUIR</button>

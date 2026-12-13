@@ -63,14 +63,32 @@ for (let i = 0; i < MAX_TRACERS; i++) {
 // Dimensoes e Layout da Arena
 // ============================================================================
 
-/** @const {number} Largura e profundidade total da arena em metros. */
-const ARENA_SIZE = 44;
+/** @type {number} Largura e profundidade total da arena em metros (atualizada pelo mapa ativo). */
+let ARENA_SIZE = 44;
 
-/** @const {number} Altura do teto da arena em metros. */
-const ARENA_HEIGHT = 22;
+/** @type {number} Altura do teto da arena em metros. */
+let ARENA_HEIGHT = 22;
 
-/** @const {number} Metade da largura/profundidade da arena (coordenada limite). */
-const ARENA_HALF = ARENA_SIZE * 0.5;
+/** @type {number} Metade da largura/profundidade da arena (coordenada limite). */
+let ARENA_HALF = ARENA_SIZE * 0.5;
+
+/** @type {{blue: Array, red: Array}} Pontos de spawn do mapa ativo por time. */
+let activeMapSpawns = {
+    blue: [{ x: -4.5, z: 18.0, yaw: 0 }, { x: 4.5, z: 18.0, yaw: 0 }],
+    red: [
+        { x: 0.0, z: -18.0, yaw: Math.PI },
+        { x: -7.5, z: -18.0, yaw: Math.PI },
+        { x: 7.5, z: -18.0, yaw: Math.PI },
+        { x: -14.5, z: -17.0, yaw: Math.PI },
+        { x: 14.5, z: -17.0, yaw: Math.PI }
+    ]
+};
+
+/** @type {Array<Object>} Marcadores e zonas interativas do mapa ativo (ex.: bandeiras, captura). */
+let activeMapMarkers = [];
+
+/** @type {Object|null} Registro do mapa ativo carregado de `GameData.maps`. */
+let activeMapData = null;
 
 /**
  * Layout competitivo simetrico padrao de coberturas altas e baixas.
@@ -138,9 +156,78 @@ function canPlaceCoverBox(x, z, w, d) {
 }
 
 /**
- * Reconstroi a geometria completa da arena (`mapBoxes`) no modo padrao ou customizado procedural.
+ * Retorna os pontos de spawn do mapa ativo para um time (`blue` ou `red`).
+ * @param {'blue'|'red'} team - Time desejado.
+ * @returns {Array<{x: number, z: number, yaw?: number}>} Lista de spawns.
  */
-function buildArenaMap() {
+function getMapSpawns(team) {
+    const list = activeMapSpawns && Array.isArray(activeMapSpawns[team]) ? activeMapSpawns[team] : null;
+    if (list && list.length > 0) return list;
+    return team === 'blue'
+        ? [{ x: 0, z: ARENA_HALF - 4, yaw: 0 }]
+        : [{ x: 0, z: -(ARENA_HALF - 4), yaw: Math.PI }];
+}
+
+/**
+ * Verifica se uma entidade entrou em alguma zona/marcador do mapa ativo e emite `zone:enter`.
+ * @param {Object} entity - Entidade viva (`x`, `y`, `z`, `radius`, `height`).
+ */
+function checkZoneTriggers(entity) {
+    if (!entity || !entity.alive || !Array.isArray(activeMapMarkers) || activeMapMarkers.length === 0) return;
+    if (typeof GameEvents === 'undefined') return;
+    for (let i = 0; i < activeMapMarkers.length; i++) {
+        const m = activeMapMarkers[i];
+        const r = (Number(m.radius) || 1.5) + (entity.radius || 0.45);
+        const dx = entity.x - (Number(m.x) || 0);
+        const dz = entity.z - (Number(m.z) || 0);
+        const my = Number(m.y) || 0;
+        if (dx * dx + dz * dz <= r * r && Math.abs(entity.y - my) <= 2.2) {
+            GameEvents.emit('zone:enter', { entity, marker: m });
+        }
+    }
+}
+
+/**
+ * Reconstroi a geometria completa da arena (`mapBoxes`) a partir de `mapData` (`maps.json`),
+ * do layout padrao ou do gerador procedural customizado.
+ * @param {Object} [explicitMapData] - Dados de mapa explicitos (opcional).
+ */
+function buildArenaMap(explicitMapData) {
+    const mapObj = explicitMapData
+        || (typeof GameData !== 'undefined' && typeof GameData.getSelectedMap === 'function' ? GameData.getSelectedMap() : null);
+
+    if (mapConfig.mode === 'custom' || !mapObj) {
+        ARENA_SIZE = 44;
+        ARENA_HEIGHT = 22;
+        ARENA_HALF = 22;
+        activeMapData = null;
+        activeMapMarkers = [];
+        activeMapSpawns = {
+            blue: [{ x: -4.5, z: 18.0, yaw: 0 }, { x: 4.5, z: 18.0, yaw: 0 }],
+            red: [
+                { x: 0.0, z: -18.0, yaw: Math.PI },
+                { x: -7.5, z: -18.0, yaw: Math.PI },
+                { x: 7.5, z: -18.0, yaw: Math.PI },
+                { x: -14.5, z: -17.0, yaw: Math.PI },
+                { x: 14.5, z: -17.0, yaw: Math.PI }
+            ]
+        };
+    } else {
+        ARENA_SIZE = Math.max(24, Math.min(120, Number(mapObj.size) || 44));
+        ARENA_HEIGHT = Math.max(10, Math.min(40, Number(mapObj.height) || 22));
+        ARENA_HALF = ARENA_SIZE * 0.5;
+        activeMapData = mapObj;
+        activeMapMarkers = Array.isArray(mapObj.markers) ? mapObj.markers : [];
+        activeMapSpawns = {
+            blue: (mapObj.spawns && Array.isArray(mapObj.spawns.blue) && mapObj.spawns.blue.length > 0)
+                ? mapObj.spawns.blue
+                : [{ x: 0, z: ARENA_HALF - 4, yaw: 0 }],
+            red: (mapObj.spawns && Array.isArray(mapObj.spawns.red) && mapObj.spawns.red.length > 0)
+                ? mapObj.spawns.red
+                : [{ x: 0, z: -(ARENA_HALF - 4), yaw: Math.PI }]
+        };
+    }
+
     mapBoxes = [
         { x: 0, y: -0.5, z: 0, w: ARENA_SIZE, h: 1, d: ARENA_SIZE, color: COLORS.floor },
         { x: 0, y: ARENA_HEIGHT + 0.5, z: 0, w: ARENA_SIZE, h: 1, d: ARENA_SIZE, color: COLORS.ceil },
@@ -152,6 +239,24 @@ function buildArenaMap() {
     ];
 
     if (mapConfig.mode === 'default') {
+        if (activeMapData && Array.isArray(activeMapData.boxes)) {
+            for (let i = 0; i < activeMapData.boxes.length; i++) {
+                const bx = activeMapData.boxes[i];
+                const col = Array.isArray(bx.color)
+                    ? new Float32Array(bx.color)
+                    : (bx.color instanceof Float32Array ? bx.color : COLORS.coverHigh);
+                mapBoxes.push({
+                    x: Number(bx.x) || 0,
+                    y: Number(bx.y) || 0,
+                    z: Number(bx.z) || 0,
+                    w: Math.max(0.2, Number(bx.w) || 1),
+                    h: Math.max(0.2, Number(bx.h) || 1),
+                    d: Math.max(0.2, Number(bx.d) || 1),
+                    color: col
+                });
+            }
+            return;
+        }
         for (let i = 0; i < DEFAULT_COVER_LAYOUT.length; i++) {
             mapBoxes.push(DEFAULT_COVER_LAYOUT[i]);
         }
@@ -318,9 +423,28 @@ function checkCollision(px, py, pz, radius, height) {
     return null;
 }
 
+/** @const {number} Altura maxima de degrau que entidades sobem automaticamente sem pular (metros). */
+const STEP_HEIGHT = 0.35;
+
+/** @const {number} Velocidade vertical segura no pouso antes de causar dano de queda (m/s). */
+const FALL_SAFE_SPEED = 12.0;
+
+/** @const {number} Multiplicador de dano por m/s excedente ao tocar o chao. */
+const FALL_DAMAGE_SCALE = 10.0;
+
+/**
+ * Calcula o dano de queda a partir da velocidade vertical de impacto.
+ * @param {number} impactVy - Velocidade vertical descendente positiva no pouso (m/s).
+ * @returns {number} Dano inteiro a aplicar (`0` se dentro do limite seguro).
+ */
+function computeFallDamage(impactVy) {
+    if (!(impactVy > FALL_SAFE_SPEED)) return 0;
+    return Math.max(1, Math.round((impactVy - FALL_SAFE_SPEED) * FALL_DAMAGE_SCALE));
+}
+
 /**
  * Move uma entidade aplicando resolucao de colisao AABB separada por eixo (Y -> X -> Z),
- * permitindo deslizamento suave em paredes e degraus.
+ * com suporte a subida automatica de degraus (`STEP_HEIGHT`) e registro de impacto vertical.
  * @param {Object} entity - Entidade fisica (`x`, `y`, `z`, `vx`, `vy`, `vz`, `radius`, `height`, `isGrounded`).
  * @param {number} dt - Passo de tempo fixo em segundos.
  * @returns {boolean} `true` se houve impacto contra obstaculo horizontal no passo atual.
@@ -329,6 +453,8 @@ function moveEntityWithCollision(entity, dt) {
     const r = entity.radius;
     const h = entity.height;
     const eps = 0.001;
+    const wasGrounded = !!entity.isGrounded;
+    let impactVy = 0;
 
     // 1. Eixo Y (Gravidade / Chao / Teto)
     entity.y += entity.vy * dt;
@@ -345,6 +471,9 @@ function moveEntityWithCollision(entity, dt) {
             entity.y + h > b.y - halfH && b.y + halfH > entity.y) {
 
             if (entity.vy <= 0) {
+                if (!wasGrounded && -entity.vy > impactVy) {
+                    impactVy = -entity.vy;
+                }
                 entity.y = b.y + halfH;
                 entity.isGrounded = true;
             } else {
@@ -354,7 +483,7 @@ function moveEntityWithCollision(entity, dt) {
         }
     }
 
-    // 2. Eixo X
+    // 2. Eixo X (com Step Height para degraus baixos)
     let hitHoriz = false;
     entity.x += entity.vx * dt;
 
@@ -368,6 +497,15 @@ function moveEntityWithCollision(entity, dt) {
             entity.z + r > b.z - halfD && b.z + halfD > entity.z - r &&
             entity.x + r > b.x - halfW && b.x + halfW > entity.x - r) {
 
+            const boxTop = b.y + halfH;
+            const stepNeeded = boxTop - entity.y;
+            if ((wasGrounded || entity.isGrounded) && stepNeeded > 0.02 && stepNeeded <= STEP_HEIGHT &&
+                !checkCollision(entity.x, boxTop + eps, entity.z, r, h)) {
+                entity.y = boxTop + eps;
+                entity.isGrounded = true;
+                continue;
+            }
+
             hitHoriz = true;
             if (entity.x > b.x) {
                 entity.x = b.x + halfW + r + eps;
@@ -378,7 +516,7 @@ function moveEntityWithCollision(entity, dt) {
         }
     }
 
-    // 3. Eixo Z
+    // 3. Eixo Z (com Step Height para degraus baixos)
     entity.z += entity.vz * dt;
 
     for (let i = 2; i < mapBoxes.length; i++) {
@@ -390,6 +528,16 @@ function moveEntityWithCollision(entity, dt) {
         if (entity.y + h > b.y - halfH + 0.02 && b.y + halfH - 0.02 > entity.y &&
             entity.x + r > b.x - halfW && b.x + halfW > entity.x - r &&
             entity.z + r > b.z - halfD && b.z + halfD > entity.z - r) {
+
+            const boxTop = b.y + halfH;
+            const stepNeeded = boxTop - entity.y;
+            if ((wasGrounded || entity.isGrounded) && stepNeeded > 0.02 && stepNeeded <= STEP_HEIGHT &&
+                !checkCollision(entity.x, boxTop + eps, entity.z, r, h)) {
+                entity.y = boxTop + eps;
+                entity.isGrounded = true;
+                continue;
+            }
+
             hitHoriz = true;
             if (entity.z > b.z) {
                 entity.z = b.z + halfD + r + eps;
@@ -407,11 +555,111 @@ function moveEntityWithCollision(entity, dt) {
     if (entity.z > maxBound) { entity.z = maxBound; entity.vz = 0; hitHoriz = true; }
     if (entity.z < -maxBound) { entity.z = -maxBound; entity.vz = 0; hitHoriz = true; }
     if (entity.y < 0) {
+        if (!wasGrounded && -entity.vy > impactVy) {
+            impactVy = -entity.vy;
+        }
         entity.y = 0;
         entity.vy = 0;
         entity.isGrounded = true;
     }
+
+    entity.lastImpactVy = impactVy;
     return hitHoriz;
+}
+
+/**
+ * Reajusta uma entidade horizontalmente contra paredes/coberturas e limites da arena
+ * apos empurroes entre corpos, garantindo que ninguem seja empurrado para dentro de blocos.
+ * @param {Object} entity - Entidade fisica (`x`, `y`, `z`, `radius`, `height`).
+ */
+function clampEntityToWorld(entity) {
+    const r = entity.radius;
+    const h = entity.height;
+    const eps = 0.001;
+
+    for (let i = 2; i < mapBoxes.length; i++) {
+        const b = mapBoxes[i];
+        const halfW = b.w * 0.5;
+        const halfH = b.h * 0.5;
+        const halfD = b.d * 0.5;
+
+        if (entity.y + h > b.y - halfH + 0.02 && b.y + halfH - 0.02 > entity.y &&
+            entity.x + r > b.x - halfW && b.x + halfW > entity.x - r &&
+            entity.z + r > b.z - halfD && b.z + halfD > entity.z - r) {
+            const penLeft = (entity.x + r) - (b.x - halfW);
+            const penRight = (b.x + halfW) - (entity.x - r);
+            const penFront = (entity.z + r) - (b.z - halfD);
+            const penBack = (b.z + halfD) - (entity.z - r);
+            const minPen = Math.min(penLeft, penRight, penFront, penBack);
+
+            if (minPen === penLeft) entity.x = b.x - halfW - r - eps;
+            else if (minPen === penRight) entity.x = b.x + halfW + r + eps;
+            else if (minPen === penFront) entity.z = b.z - halfD - r - eps;
+            else entity.z = b.z + halfD + r + eps;
+        }
+    }
+
+    const maxBound = ARENA_HALF - r - eps;
+    if (entity.x > maxBound) entity.x = maxBound;
+    if (entity.x < -maxBound) entity.x = -maxBound;
+    if (entity.z > maxBound) entity.z = maxBound;
+    if (entity.z < -maxBound) entity.z = -maxBound;
+}
+
+/**
+ * Resolve colisao horizontal entre dois corpos vivos quando ha sobreposicao vertical.
+ * @param {Object} a - Primeira entidade.
+ * @param {Object} b - Segunda entidade.
+ */
+function resolveEntityPairCollision(a, b) {
+    if (!a || !b || !a.alive || !b.alive) return;
+    if (a.y + a.height <= b.y + 0.05 || b.y + b.height <= a.y + 0.05) return;
+
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const minDist = a.radius + b.radius;
+    const distSq = dx * dx + dz * dz;
+    if (distSq >= minDist * minDist) return;
+
+    const dist = Math.sqrt(distSq);
+    let nx = 1;
+    let nz = 0;
+    if (dist > 0.0001) {
+        nx = dx / dist;
+        nz = dz / dist;
+    }
+
+    const push = (minDist - dist) * 0.5;
+    a.x -= nx * push;
+    a.z -= nz * push;
+    b.x += nx * push;
+    b.z += nz * push;
+}
+
+/**
+ * Resolve colisao fisica entre todos os corpos vivos (jogador x bots e bot x bot)
+ * e garante que nenhum corpo seja empurrado para dentro de paredes.
+ * @param {Object} playerEntity - Entidade do jogador.
+ * @param {Array<Object>} botList - Lista de bots ativos.
+ */
+function resolveAllEntityCollisions(playerEntity, botList) {
+    if (!Array.isArray(botList)) return;
+
+    for (let i = 0; i < botList.length; i++) {
+        resolveEntityPairCollision(playerEntity, botList[i]);
+        for (let j = i + 1; j < botList.length; j++) {
+            resolveEntityPairCollision(botList[i], botList[j]);
+        }
+    }
+
+    if (playerEntity && playerEntity.alive) {
+        clampEntityToWorld(playerEntity);
+    }
+    for (let i = 0; i < botList.length; i++) {
+        if (botList[i] && botList[i].alive) {
+            clampEntityToWorld(botList[i]);
+        }
+    }
 }
 
 /**

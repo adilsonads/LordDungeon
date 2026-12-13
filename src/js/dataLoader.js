@@ -64,6 +64,13 @@ const DEFAULT_WEAPONS_DATA = [
         maxSpread: 0.06,
         recoilPitch: 0.014,
         knockback: 3.5,
+        falloffStart: 20,
+        falloffEnd: 45,
+        minDamageMult: 0.72,
+        adsStyle: 'iron_sight',
+        adsFov: 56,
+        adsSpreadMult: 0.38,
+        adsMoveMult: 0.78,
         statsBars: { damage: 72, fireRate: 84, accuracy: 78 },
         colors: { primary: [0.08, 0.08, 0.09], accent: [0.22, 0.22, 0.24], sight: [1.0, 0.1, 0.1] }
     },
@@ -85,6 +92,13 @@ const DEFAULT_WEAPONS_DATA = [
         maxSpread: 0.12,
         recoilPitch: 0.055,
         knockback: 12.0,
+        falloffStart: 7,
+        falloffEnd: 22,
+        minDamageMult: 0.3,
+        adsStyle: 'iron_sight',
+        adsFov: 65,
+        adsSpreadMult: 0.8,
+        adsMoveMult: 0.85,
         statsBars: { damage: 96, fireRate: 32, accuracy: 40 },
         colors: { primary: [0.12, 0.12, 0.14], accent: [0.35, 0.36, 0.38], sight: [0.0, 1.0, 0.4] }
     },
@@ -106,6 +120,13 @@ const DEFAULT_WEAPONS_DATA = [
         maxSpread: 0.09,
         recoilPitch: 0.085,
         knockback: 16.0,
+        falloffStart: 60,
+        falloffEnd: 100,
+        minDamageMult: 1.0,
+        adsStyle: 'scope',
+        adsFov: 22,
+        adsSpreadMult: 0.04,
+        adsMoveMult: 0.65,
         statsBars: { damage: 100, fireRate: 20, accuracy: 98 },
         colors: { primary: [0.06, 0.07, 0.08], accent: [0.75, 0.1, 0.1], sight: [0.0, 0.9, 1.0] }
     },
@@ -127,6 +148,13 @@ const DEFAULT_WEAPONS_DATA = [
         maxSpread: 0.05,
         recoilPitch: 0.018,
         knockback: 2.5,
+        falloffStart: 14,
+        falloffEnd: 34,
+        minDamageMult: 0.6,
+        adsStyle: 'iron_sight',
+        adsFov: 62,
+        adsSpreadMult: 0.45,
+        adsMoveMult: 0.88,
         statsBars: { damage: 54, fireRate: 70, accuracy: 82 },
         colors: { primary: [0.14, 0.14, 0.16], accent: [0.85, 0.85, 0.88], sight: [1.0, 0.1, 0.1] }
     }
@@ -181,8 +209,136 @@ const DEFAULT_ENEMIES_DATA = [
     }
 ];
 
+/** @const {Object[]} Catalogo embutido de modos de jogo para fallback offline. */
+const DEFAULT_MODES_DATA = [
+    {
+        id: 'duel',
+        name: 'DUELO TÁTICO (BOTS)',
+        badge: 'ATIVO',
+        description: 'Combate contra IA tática com cobertura e flanqueamento',
+        ruleset: 'elimination',
+        enemyIds: ['tactical_soldier'],
+        botCount: null,
+        scoreLimit: 0,
+        respawnDelay: 0,
+        keepResourcesBetweenWaves: false,
+        waveBaseCount: 2,
+        waveMaxCount: 10,
+        playerMaxHp: 100
+    },
+    {
+        id: 'horde',
+        name: 'MODO HORDA // ZUMBIS',
+        badge: 'NOVO',
+        description: 'Sobreviva a ondas crescentes de monstros e chefes',
+        ruleset: 'horde',
+        enemyIds: ['zombie_runner', 'zombie_tank'],
+        botCount: null,
+        scoreLimit: 0,
+        respawnDelay: 0,
+        keepResourcesBetweenWaves: false,
+        waveBaseCount: 2,
+        waveMaxCount: 10,
+        playerMaxHp: 100
+    },
+    {
+        id: 'deathmatch',
+        name: 'MATA-MATA (RESPAWN)',
+        badge: 'ARCADE',
+        description: 'Ação contínua com respawn automático até atingir a meta de abates',
+        ruleset: 'deathmatch',
+        enemyIds: ['tactical_soldier'],
+        botCount: 3,
+        scoreLimit: 15,
+        respawnDelay: 2.0,
+        keepResourcesBetweenWaves: false,
+        waveBaseCount: 2,
+        waveMaxCount: 10,
+        playerMaxHp: 100
+    }
+];
+
+/** @const {Object[]} Catalogo embutido de mapas para fallback offline. */
+const DEFAULT_MAPS_DATA = [
+    {
+        id: 'tactical_arena',
+        name: 'Arena Tática Padrão',
+        description: 'Arena simétrica 44x44m com coberturas altas e baixas.',
+        size: 44,
+        height: 22,
+        defaultModeId: 'duel',
+        supportedModes: ['duel', 'horde', 'deathmatch'],
+        spawns: {
+            blue: [
+                { x: -4.5, z: 18.0, yaw: 0 },
+                { x: 4.5, z: 18.0, yaw: 0 }
+            ],
+            red: [
+                { x: 0.0, z: -18.0, yaw: Math.PI },
+                { x: -7.5, z: -18.0, yaw: Math.PI },
+                { x: 7.5, z: -18.0, yaw: Math.PI },
+                { x: -14.5, z: -17.0, yaw: Math.PI },
+                { x: 14.5, z: -17.0, yaw: Math.PI }
+            ]
+        },
+        markers: [],
+        boxes: [
+            { x: 0, y: 2.0, z: 0, w: 4.5, h: 4.0, d: 3.0, color: [0.98, 0.98, 0.99] },
+            { x: -9.5, y: 1.5, z: 0, w: 3.5, h: 3.0, d: 3.5, color: [0.98, 0.98, 0.99] },
+            { x: 9.5, y: 1.5, z: 0, w: 3.5, h: 3.0, d: 3.5, color: [0.98, 0.98, 0.99] },
+            { x: -4.5, y: 0.65, z: 4.5, w: 2.2, h: 1.3, d: 1.4, color: [0.80, 0.82, 0.85] },
+            { x: 4.5, y: 0.65, z: 4.5, w: 2.2, h: 1.3, d: 1.4, color: [0.80, 0.82, 0.85] },
+            { x: -4.5, y: 0.65, z: -4.5, w: 2.2, h: 1.3, d: 1.4, color: [0.80, 0.82, 0.85] },
+            { x: 4.5, y: 0.65, z: -4.5, w: 2.2, h: 1.3, d: 1.4, color: [0.80, 0.82, 0.85] },
+            { x: -6.0, y: 1.4, z: 12.5, w: 3.5, h: 2.8, d: 2.0, color: [0.98, 0.98, 0.99] },
+            { x: 6.0, y: 1.4, z: 12.5, w: 3.5, h: 2.8, d: 2.0, color: [0.98, 0.98, 0.99] },
+            { x: -6.0, y: 1.4, z: -12.5, w: 3.5, h: 2.8, d: 2.0, color: [0.98, 0.98, 0.99] },
+            { x: 6.0, y: 1.4, z: -12.5, w: 3.5, h: 2.8, d: 2.0, color: [0.98, 0.98, 0.99] },
+            { x: -16.0, y: 0.6, z: 7.0, w: 2.5, h: 1.2, d: 2.5, color: [0.80, 0.82, 0.85] },
+            { x: 16.0, y: 0.6, z: -7.0, w: 2.5, h: 1.2, d: 2.5, color: [0.80, 0.82, 0.85] }
+        ]
+    },
+    {
+        id: 'depot_crossfire',
+        name: 'Depósito Cruzado',
+        description: 'Arena 48x48m com plataforma central em degraus e corredores laterais.',
+        size: 48,
+        height: 22,
+        defaultModeId: 'deathmatch',
+        supportedModes: ['duel', 'horde', 'deathmatch'],
+        spawns: {
+            blue: [
+                { x: -6.0, z: 20.0, yaw: 0 },
+                { x: 6.0, z: 20.0, yaw: 0 }
+            ],
+            red: [
+                { x: 0.0, z: -20.0, yaw: Math.PI },
+                { x: -8.0, z: -20.0, yaw: Math.PI },
+                { x: 8.0, z: -20.0, yaw: Math.PI },
+                { x: -16.0, z: -18.0, yaw: Math.PI },
+                { x: 16.0, z: -18.0, yaw: Math.PI }
+            ]
+        },
+        markers: [
+            { id: 'center_zone', type: 'capture_zone', x: 0, y: 0.6, z: 0, radius: 2.5 }
+        ],
+        boxes: [
+            { x: 0, y: 0.15, z: 0, w: 9.0, h: 0.30, d: 9.0, color: [0.80, 0.82, 0.85] },
+            { x: 0, y: 0.45, z: 0, w: 5.5, h: 0.30, d: 5.5, color: [0.74, 0.77, 0.81] },
+            { x: -13.0, y: 1.8, z: 0, w: 3.0, h: 3.6, d: 7.0, color: [0.98, 0.98, 0.99] },
+            { x: 13.0, y: 1.8, z: 0, w: 3.0, h: 3.6, d: 7.0, color: [0.98, 0.98, 0.99] },
+            { x: -7.5, y: 0.65, z: 10.5, w: 3.5, h: 1.3, d: 1.6, color: [0.80, 0.82, 0.85] },
+            { x: 7.5, y: 0.65, z: 10.5, w: 3.5, h: 1.3, d: 1.6, color: [0.80, 0.82, 0.85] },
+            { x: -7.5, y: 0.65, z: -10.5, w: 3.5, h: 1.3, d: 1.6, color: [0.80, 0.82, 0.85] },
+            { x: 7.5, y: 0.65, z: -10.5, w: 3.5, h: 1.3, d: 1.6, color: [0.80, 0.82, 0.85] },
+            { x: 0, y: 1.6, z: 13.5, w: 4.0, h: 3.2, d: 2.2, color: [0.98, 0.98, 0.99] },
+            { x: 0, y: 1.6, z: -13.5, w: 4.0, h: 3.2, d: 2.2, color: [0.98, 0.98, 0.99] }
+        ]
+    }
+];
+
 /**
- * Singleton responsavel por carregar, persistir e consultar os dados de armas e inimigos.
+ * Singleton responsavel por carregar, persistir e consultar os dados de armas, inimigos, modos e mapas.
  * @namespace GameData
  */
 const GameData = {
@@ -190,6 +346,12 @@ const GameData = {
     weapons: [],
     /** @type {EnemyData[]} */
     enemies: [],
+    /** @type {Object[]} */
+    modes: [],
+    /** @type {Object[]} */
+    maps: [],
+    /** @type {string} ID do mapa selecionado. */
+    selectedMapId: 'tactical_arena',
     /** @type {string} ID da arma primaria equipada no loadout. */
     equippedPrimaryId: 'mk18_rifle',
     /** @type {string} ID da arma secundaria equipada no loadout. */
@@ -260,6 +422,9 @@ const GameData = {
     init() {
         const savedWeapons = localStorage.getItem('arena_tatica_weapons');
         const savedEnemies = localStorage.getItem('arena_tatica_enemies');
+        const savedModes = localStorage.getItem('arena_tatica_modes');
+        const savedMaps = localStorage.getItem('arena_tatica_maps');
+        const savedSelectedMap = localStorage.getItem('arena_tatica_selected_map');
         const savedMode = localStorage.getItem('arena_tatica_mode');
         try {
             const parsedW = savedWeapons ? JSON.parse(savedWeapons) : null;
@@ -278,8 +443,31 @@ const GameData = {
         } catch (e) {
             this.enemies = JSON.parse(JSON.stringify(DEFAULT_ENEMIES_DATA));
         }
-        if (savedMode) {
+        try {
+            const parsedM = savedModes ? JSON.parse(savedModes) : null;
+            this.modes = (Array.isArray(parsedM) && parsedM.length > 0)
+                ? parsedM
+                : JSON.parse(JSON.stringify(DEFAULT_MODES_DATA));
+        } catch (e) {
+            this.modes = JSON.parse(JSON.stringify(DEFAULT_MODES_DATA));
+        }
+        if (savedMode && this.getModeById(savedMode)) {
             this.gameMode = savedMode;
+        } else if (this.modes.length > 0) {
+            this.gameMode = this.modes[0].id;
+        }
+        try {
+            const parsedMaps = savedMaps ? JSON.parse(savedMaps) : null;
+            this.maps = (Array.isArray(parsedMaps) && parsedMaps.length > 0)
+                ? parsedMaps
+                : JSON.parse(JSON.stringify(DEFAULT_MAPS_DATA));
+        } catch (e) {
+            this.maps = JSON.parse(JSON.stringify(DEFAULT_MAPS_DATA));
+        }
+        if (savedSelectedMap && this.getMapById(savedSelectedMap)) {
+            this.selectedMapId = savedSelectedMap;
+        } else if (this.maps.length > 0) {
+            this.selectedMapId = this.maps[0].id;
         }
         this._syncEquippedSelection();
     },
@@ -293,6 +481,8 @@ const GameData = {
         this._readyPromise = (async () => {
             const hasSavedWeapons = !!localStorage.getItem('arena_tatica_weapons');
             const hasSavedEnemies = !!localStorage.getItem('arena_tatica_enemies');
+            const hasSavedModes = !!localStorage.getItem('arena_tatica_modes');
+            const hasSavedMaps = !!localStorage.getItem('arena_tatica_maps');
             try {
                 if (!hasSavedWeapons) {
                     const wRes = await fetch('data/weapons.json', { cache: 'no-store' });
@@ -318,6 +508,38 @@ const GameData = {
                 }
             } catch (e) {
                 console.warn('data/enemies.json nao acessivel via fetch (usando dados locais/padrao).');
+            }
+            try {
+                if (!hasSavedModes) {
+                    const mRes = await fetch('data/modes.json', { cache: 'no-store' });
+                    if (mRes.ok) {
+                        const mData = await mRes.json();
+                        if (Array.isArray(mData) && mData.length > 0) {
+                            this.modes = mData;
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn('data/modes.json nao acessivel via fetch (usando dados locais/padrao).');
+            }
+            try {
+                if (!hasSavedMaps) {
+                    const mapRes = await fetch('data/maps.json', { cache: 'no-store' });
+                    if (mapRes.ok) {
+                        const mapData = await mapRes.json();
+                        if (Array.isArray(mapData) && mapData.length > 0) {
+                            this.maps = mapData;
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn('data/maps.json nao acessivel via fetch (usando dados locais/padrao).');
+            }
+            if (!this.getMapById(this.selectedMapId) && this.maps.length > 0) {
+                this.selectedMapId = this.maps[0].id;
+            }
+            if (!this.getModeById(this.gameMode) && this.modes.length > 0) {
+                this.gameMode = this.modes[0].id;
             }
             this._syncEquippedSelection();
             this.isLoaded = true;
@@ -353,6 +575,38 @@ const GameData = {
     saveEnemies(list) {
         this.enemies = list;
         localStorage.setItem('arena_tatica_enemies', JSON.stringify(list));
+    },
+    /**
+    * Salva a lista de modos de jogo no estado e no localStorage.
+    * @param {Object[]} list - Lista atualizada de modos.
+    */
+    saveModes(list) {
+        this.modes = Array.isArray(list) ? list : [];
+        localStorage.setItem('arena_tatica_modes', JSON.stringify(this.modes));
+        if (!this.getModeById(this.gameMode) && this.modes.length > 0) {
+            this.setGameMode(this.modes[0].id);
+        }
+    },
+    /**
+    * Salva a lista de mapas no estado e no localStorage.
+    * @param {Object[]} list - Lista atualizada de mapas.
+    */
+    saveMaps(list) {
+        this.maps = Array.isArray(list) ? list : [];
+        localStorage.setItem('arena_tatica_maps', JSON.stringify(this.maps));
+        if (!this.getMapById(this.selectedMapId) && this.maps.length > 0) {
+            this.setSelectedMap(this.maps[0].id);
+        }
+    },
+    /**
+    * Define e persiste o mapa selecionado para a Arena.
+    * @param {string} id - ID do mapa.
+    */
+    setSelectedMap(id) {
+        if (this.getMapById(id)) {
+            this.selectedMapId = id;
+            localStorage.setItem('arena_tatica_selected_map', id);
+        }
     },
     /**
     * Define a arma primaria equipada no loadout.
@@ -457,12 +711,50 @@ const GameData = {
         return null;
     },
     /**
+    * Busca um modo de jogo pelo seu ID unico.
+    * @param {string} id - ID do modo.
+    * @returns {Object|null} Modo encontrado ou null.
+    */
+    getModeById(id) {
+        for (let i = 0; i < this.modes.length; i++) {
+            if (this.modes[i].id === id) return this.modes[i];
+        }
+        return null;
+    },
+    /**
+    * Retorna o objeto de configuracao do modo atualmente ativo.
+    * @returns {Object|null} Modo ativo.
+    */
+    getActiveMode() {
+        return this.getModeById(this.gameMode) || this.modes[0] || null;
+    },
+    /**
+    * Busca um mapa pelo seu ID unico.
+    * @param {string} id - ID do mapa.
+    * @returns {Object|null} Mapa encontrado ou null.
+    */
+    getMapById(id) {
+        for (let i = 0; i < this.maps.length; i++) {
+            if (this.maps[i].id === id) return this.maps[i];
+        }
+        return null;
+    },
+    /**
+    * Retorna o mapa atualmente selecionado.
+    * @returns {Object|null} Mapa selecionado.
+    */
+    getSelectedMap() {
+        return this.getMapById(this.selectedMapId) || this.maps[0] || null;
+    },
+    /**
     * Remove customizacoes do localStorage e recarrega os dados originais de data/*.json.
     * @returns {Promise}
     */
     async resetDefaults() {
         localStorage.removeItem('arena_tatica_weapons');
         localStorage.removeItem('arena_tatica_enemies');
+        localStorage.removeItem('arena_tatica_modes');
+        localStorage.removeItem('arena_tatica_maps');
         this.isLoaded = false;
         this._readyPromise = null;
         this.init();

@@ -220,8 +220,9 @@ class Renderer {
      * Prepara o quadro atual: limpa buffers, configura camera FPS e vincula atributos do cubo.
      * @param {Object} player - Estado do jogador contendo `x`, `y`, `z`, `eyeHeight` e `yaw`.
      * @param {number} renderPitch - Pitch da camera somado ao recuo visual da arma.
+     * @param {number} [fovDeg=75] - Campo de visao vertical em graus (reduzido durante ADS).
      */
-    beginFrame(player, renderPitch) {
+    beginFrame(player, renderPitch, fovDeg = 75) {
         const gl = this.gl;
         gl.clearColor(0.92, 0.93, 0.95, 1.0);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -229,7 +230,8 @@ class Renderer {
         this.lastColor = null;
 
         const aspect = this.canvas.width / this.canvas.height;
-        Mat4.perspective(this.projMatrix, (75 * Math.PI) / 180, aspect, 0.05, 200.0);
+        const fovRad = ((fovDeg || 75) * Math.PI) / 180;
+        Mat4.perspective(this.projMatrix, fovRad, aspect, 0.05, 200.0);
 
         const eyeY = player.y + player.eyeHeight;
         this.cameraPosBuffer[0] = player.x;

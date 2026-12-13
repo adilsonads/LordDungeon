@@ -11,6 +11,12 @@
 
     <div id="damage-vignette"></div>
 
+    <div id="scope-overlay" class="hidden">
+        <div class="scope-ring"></div>
+        <div class="scope-h"></div>
+        <div class="scope-v"></div>
+    </div>
+
     <div id="hud">
         <div id="top-bar">
             <div class="score-panel">
@@ -67,6 +73,7 @@
                 <div><span>ESPAÇO</span> Pular</div>
                 <div><span>SHIFT / CTRL</span> Agachar (Silencioso)</div>
                 <div><span>CLICK ESQ.</span> Atirar</div>
+                <div><span>CLICK DIR.</span> Mirar (ADS)</div>
                 <div><span>1 / 2 / SCROLL</span> Trocar Arma</div>
                 <div><span>R</span> Recarregar</div>
                 <div><span>ESC</span> Pausar / Menu</div>
@@ -154,10 +161,12 @@
     </div>
 
     <script src="src/js/dataLoader.js"></script>
+    <script src="src/js/events.js"></script>
     <script src="src/js/math.js"></script>
     <script src="src/js/audio.js"></script>
     <script src="src/js/renderer.js"></script>
     <script src="src/js/world.js"></script>
+    <script src="src/js/rulesets.js"></script>
     <script src="src/js/bot.js"></script>
     <script src="src/js/game.js"></script>
 </body>
