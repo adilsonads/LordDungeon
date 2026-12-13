@@ -272,6 +272,7 @@ function createBotInstance(index, spawnX, spawnZ, template) {
         repathTimer: 0,
         reactionTimer: aiType === 'melee_rush' ? 0.1 : diffCfg.reactionTime,
         fireTimer: Math.random() * 0.2,
+        stepTimer: Math.random() * 0.3,
         walkCycle: Math.random() * 6.28,
         idleTime: Math.random() * 4.0,
         moveBlend: 0,
@@ -979,6 +980,19 @@ function updateSingleBot(b, dt) {
         b.stuckTimer = 0;
     } const currentSpeed = Math.hypot(b.vx, b.vz);
     const speedRatio = Math.min(1.0, currentSpeed / Math.max(0.1, moveSpeed));
+    if (b.isGrounded && currentSpeed > 0.45) {
+        b.stepTimer -= dt;
+        if (b.stepTimer <= 0) {
+            b.stepTimer = Math.max(isMelee ? 0.30 : 0.34, (isMelee ? 2.5 : 3.0) / currentSpeed);
+            if (typeof AudioEngine !== 'undefined' && AudioEngine.playFootstep) {
+                const distance = Math.hypot(player.x - b.x, player.z - b.z);
+                const hearing = Math.max(0, 1 - distance / (isMelee ? 26 : 22));
+                if (hearing > 0) AudioEngine.playFootstep((isMelee ? 0.18 : 0.11) * hearing, isMelee);
+            }
+        }
+    } else {
+        b.stepTimer = 0.08;
+    }
     if (currentSpeed > 0.25) {
         b.walkCycle += dt * (4.5 + speedRatio * 9.5);
     }

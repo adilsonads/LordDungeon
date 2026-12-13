@@ -163,6 +163,21 @@ const AudioEngine = {
     playFootstep(volume = 0.12, isHeavy = false) {
         if (!this.ctx) return;
         const now = this.ctx.currentTime;
+        if (this.shootBuffer) {
+            const noise = this.ctx.createBufferSource();
+            const filter = this.ctx.createBiquadFilter();
+            const noiseGain = this.ctx.createGain();
+            noise.buffer = this.shootBuffer;
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(isHeavy ? 420 : 900, now);
+            noiseGain.gain.setValueAtTime(Math.max(0.003, volume * (isHeavy ? 0.75 : 0.45)), now);
+            noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+            noise.connect(filter);
+            filter.connect(noiseGain);
+            noiseGain.connect(this.ctx.destination);
+            noise.start(now);
+            noise.stop(now + 0.06);
+        }
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = isHeavy ? 'triangle' : 'sine';

@@ -1091,9 +1091,10 @@ function shoot() {
     const moveRatio = Math.min(1.0, horizSpeed / player.speed);
     const moveInaccuracy = moveRatio * 0.035;
     const airInaccuracy = !player.isGrounded ? 0.075 : 0;
-    const crouchSpreadFactor = inputFrame.crouch ? 0.55 : 1.0;
+    const crouchSpreadFactor = inputFrame.crouch ? 0.50 : 1.0;
     const adsSpreadFactor = 1.0 - weaponAnim.adsBlend * (1.0 - weapon.adsSpreadMult);
-    const totalSpread = (weaponAnim.spread + moveInaccuracy + airInaccuracy) * crouchSpreadFactor * adsSpreadFactor;
+    const crouchAdsFactor = inputFrame.crouch && weaponAnim.adsBlend > 0.01 ? 0.65 : 1.0;
+    const totalSpread = (weaponAnim.spread + moveInaccuracy + airInaccuracy) * crouchSpreadFactor * adsSpreadFactor * crouchAdsFactor;
 
     const totalPitch = player.pitch + weaponAnim.recoilPitch;
     const rox = player.x;
@@ -1226,9 +1227,9 @@ function shoot() {
         }
     }
 
-    const recoilControl = (inputFrame.crouch ? 0.78 : 1.0) * (1.0 - weaponAnim.adsBlend * 0.25);
+    const recoilControl = (inputFrame.crouch ? 0.72 : 1.0) * (1.0 - weaponAnim.adsBlend * 0.30);
     weaponAnim.recoilPitch = Math.min(0.22, weaponAnim.recoilPitch + weapon.recoilPitchStep * recoilControl);
-    weaponAnim.spread = Math.min(weapon.maxSpread, weaponAnim.spread + weapon.spreadPerShot * crouchSpreadFactor * adsSpreadFactor);
+    weaponAnim.spread = Math.min(weapon.maxSpread, weaponAnim.spread + weapon.spreadPerShot * crouchSpreadFactor * adsSpreadFactor * crouchAdsFactor);
 
     if (anyHit) {
         showHitmarker();
@@ -1309,6 +1310,12 @@ function updateFixedPhysics(dt) {
 
     const adsSpeedMult = 1.0 - weaponAnim.adsBlend * (1.0 - weapon.adsMoveMult);
     const maxSpeed = (isCrouching ? player.crouchSpeed : player.speed) * adsSpeedMult;
+    const preMoveSpeed = Math.hypot(player.vx, player.vz);
+    if (preMoveSpeed > maxSpeed) {
+        const speedCap = maxSpeed / preMoveSpeed;
+        player.vx *= speedCap;
+        player.vz *= speedCap;
+    }
     if (player.isGrounded) {
         const speed = Math.hypot(player.vx, player.vz);
         if (speed > 0.001) {
@@ -1427,9 +1434,10 @@ function updateFixedPhysics(dt) {
     const moveSpread = Math.min(8, (currentHorizSpeed / player.speed) * 8);
     const airSpread = !player.isGrounded ? 12 : 0;
     const shootSpread = weaponAnim.spread * 280;
-    const visCrouch = isCrouching ? 0.65 : 1.0;
+    const visCrouch = isCrouching ? 0.60 : 1.0;
     const visAds = 1.0 - weaponAnim.adsBlend * (1.0 - weapon.adsSpreadMult);
-    const gap = Math.max(2, Math.round((4 + moveSpread + airSpread + shootSpread) * visCrouch * visAds));
+    const visCrouchAds = isCrouching && weaponAnim.adsBlend > 0.01 ? 0.72 : 1.0;
+    const gap = Math.max(2, Math.round((4 + moveSpread + airSpread + shootSpread) * visCrouch * visAds * visCrouchAds));
     if (gap !== lastGap) {
         lastGap = gap;
         if (chTop) chTop.style.transform = 'translateY(' + (-gap + 4) + 'px)';
