@@ -176,6 +176,7 @@ Cada bot opera em uma Máquina de Estados Finitos (**FSM**) composta por quatro 
 
 ### 5.4. Áudio Procedural (`audio.js`)
 * **Zero Assets Externos:** Todos os efeitos sonoros são sintetizados em tempo real via **Web Audio API** utilizando *buffers* de ruído branco filtrado (passa-baixa) e osciladores (`sine`, `triangle`, `square`) para disparos, *hitmarkers* diferenciados (corpo vs. *headshot*), cliques de munição vazia e recarga.
+* **Passos Contextuais:** O jogador em pé emite passos táticos; bots `ranged_tactical` usam uma cadência leve e inimigos `melee_rush` produzem passos mais graves e pesados. O volume dos passos dos inimigos é atenuado pela distância ao jogador. Agachar não gera passos.
 
 ---
 
@@ -185,9 +186,9 @@ Cada bot opera em uma Máquina de Estados Finitos (**FSM**) composta por quatro 
 | :--- | :--- |
 | `W` `A` `S` `D` | Movimentação tática |
 | `ESPAÇO` | Pular |
-| `SHIFT` / `CTRL` | Agachar (movimentação silenciosa, sem emitir ruído aos bots) |
+| `SHIFT` / `CTRL` | Agachar: movimento silencioso, menor velocidade e maior precisão |
 | `Clique Esquerdo` | Disparar arma equipada |
-| `Clique Direito` | Mirar / Zoom (ADS) |
+| `Clique Direito` | Mirar / Zoom (ADS): reduz velocidade e melhora a precisão |
 | `1` / `2` / `Q` / `Scroll` | Alternar entre arma Primária (Slot 1) e Secundária (Slot 2) |
 | `R` | Recarregar |
 | `ESC` | Pausar / Abrir menu de configurações |
@@ -217,8 +218,9 @@ Regras invariantes que pertencem à fundação do jogo (independentes de modo ou
   * **Step Height (`0.35m`):** Subida automática de degraus/obstáculos baixos até `0.35m` para jogador e bots (`world.js`).
   * **Colisão entre Corpos:** Bloqueio físico horizontal entre entidades (`resolveAllEntityCollisions` — jogador × bot e bot × bot), reajustando contra paredes por último para evitar atravessamento.
   * **Fall Damage:** Dano proporcional ao impacto vertical ao tocar o chão acima da velocidade segura (`> 12 m/s`, `computeFallDamage`), preservando pulos normais e quedas baixas sem dano.
-* **Movimentação & Furtividade:** Em pé (`1.80m`, `9.0 m/s`) e agachado (`1.10m`, `4.5 m/s`, silencioso); *counter-strafe* (`2.1x`); *coyote time* (`0.10s`) e *jump buffer* (`0.12s`); passos acima de `6.5 m/s` emitem ruído (`6.5m`) e disparos alertam em raio sonoro (`34m`, podendo variar por arma).
+* **Movimentação & Furtividade:** Em pé (`1.80m`, `9.0 m/s`) e agachado (`1.10m`, `4.5 m/s`, silencioso); *counter-strafe* (`2.1x`); *coyote time* (`0.10s`) e *jump buffer* (`0.12s`). Passos acima de `6.5 m/s` alertam bots em `6.5m`; disparos alertam em raio sonoro de `34m` (podendo variar por arma). A troca para agachado ou ADS limita imediatamente uma velocidade previamente acumulada.
 * **Armas & Balística:** Loadout de 2 slots (`primary` / `secondary`), troca rápida (`0.24s`, cancela recarga), disparo `hitscan` AABB com `pellets`, dispersão dinâmica (base + rajada + movimento + ar), recuo vertical e *knockback*.
+  * **Posturas e Precisão:** Agachar reduz dispersão e recuo; ADS aplica zoom progressivo (`adsFov`), reduz a velocidade (`adsMoveMult`) e multiplica a dispersão (`adsSpreadMult`). Agachado + ADS acumula os dois bônus, formando a postura de maior precisão e menor mobilidade. A mira dinâmica do HUD fecha para refletir esses estados.
   * **ADS (Botão Direito):** Regra genérica de mira/zoom configurável por arma via `adsStyle` (`"iron_sight" | "scope" | "none"`), `adsFov`, `adsSpreadMult` e `adsMoveMult`, incluindo overlay de luneta e escala de sensibilidade proporcional ao zoom.
   * **Queda de Dano por Distância (*Damage Falloff*):** Redução gradual de dano entre `falloffStart` e `falloffEnd` até `minDamageMult` (`computeWeaponDamage`, `1.0` = sem queda).
 * **Vida & Combate:** Hitboxes padrão de corpo e cabeça; **sem auto-regeneração de vida por padrão** (cura apenas via regra de modo ou *pickup*); **fogo amigo desligado por padrão** (habilitável por modo).
